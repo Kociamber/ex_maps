@@ -3,6 +3,10 @@ defmodule ExMaps.RequestString do
   Provides functions for creating request strings for the Google Maps API.
 
   This module builds request strings based on the provided parameters, including coordinates and options.
+
+  The scheme and host default to `https://maps.googleapis.com`. As a testing or proxy aid they
+  can be replaced with `config :ex_maps, legacy_base_url: "http://localhost:4000"` (scheme, host
+  and optional port, no trailing slash); the `:protocol` option is then ignored.
   """
 
   @doc """
@@ -52,8 +56,8 @@ defmodule ExMaps.RequestString do
   # Check api type basing on passed coordinates type.
   defp request_type_substring({string, coordinates, options}) do
     string =
-      string <>
-        "maps.googleapis.com/maps/api" <>
+      base_url(string) <>
+        "/maps/api" <>
         case coordinates do
           %{origin: _origin_waypoint, destination: _destination_waypoint} ->
             "/directions/"
@@ -63,6 +67,13 @@ defmodule ExMaps.RequestString do
         end
 
     {string, coordinates, options}
+  end
+
+  defp base_url(protocol) do
+    case Application.get_env(:ex_maps, :legacy_base_url) do
+      nil -> protocol <> "maps.googleapis.com"
+      base_url -> base_url
+    end
   end
 
   # Output format, set JSON as default.

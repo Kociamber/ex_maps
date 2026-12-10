@@ -45,6 +45,8 @@ config :ex_maps, ExMaps.Cache,
 
 You are now ready to go!
 
+For testing, or to route requests through a proxy, `config :ex_maps, legacy_base_url: "http://localhost:4000"` replaces the default `https://maps.googleapis.com` scheme and host (no trailing slash; the `:protocol` option is then ignored).
+
 ## Basic Usage
 
 Note that a free Google API key has limitations and it's easy to exceed the query limit per second. The first parameter is a list of coordinates, and the second is a list of additional options explained on [hexdocs](https://hexdocs.pm/ex_maps/readme.html) and the [Google Dev Guide](https://developers.google.com/maps/documentation/directions/intro).

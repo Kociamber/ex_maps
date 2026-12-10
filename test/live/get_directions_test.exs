@@ -1,6 +1,21 @@
 defmodule GetDirectionsTest do
   use ExUnit.Case
 
+  @moduletag :live
+
+  setup_all do
+    api_key = Application.get_env(:ex_maps, :api_key)
+    base_url = Application.get_env(:ex_maps, :legacy_base_url)
+    Application.put_env(:ex_maps, :api_key, System.fetch_env!("MAPS_API_KEY"))
+    Application.put_env(:ex_maps, :legacy_base_url, nil)
+    ExMaps.Cache.delete_all()
+
+    on_exit(fn ->
+      Application.put_env(:ex_maps, :api_key, api_key)
+      Application.put_env(:ex_maps, :legacy_base_url, base_url)
+    end)
+  end
+
   # Due to a query limit while using free API key only 10 tests can be run in one go.
   # Therefore there will be 11 tests with random params defined. However, I will leave
   # cases commented so you will be able to use them with your commercial keys.

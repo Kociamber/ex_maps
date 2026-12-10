@@ -16,10 +16,10 @@ defmodule ExMaps.MixProject do
         links: %{"GitHub" => @github_url}
       ],
       dialyzer: [
-        plt_file: {:no_warn, "priv/plts/project.plt"},
-        format: :dialyxir,
-        paths: ["_build/dev/lib/ex_maps/ebin"]
+        plt_file: {:no_warn, "_build/plts/dialyzer.plt"},
+        format: :dialyxir
       ],
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       docs: [
@@ -36,8 +36,12 @@ defmodule ExMaps.MixProject do
     ]
   end
 
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
+
   defp deps do
     [
+      {:bypass, "~> 2.1", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
