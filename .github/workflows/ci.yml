@@ -44,3 +44,5 @@ jobs:
       - run: mix credo --strict
       - run: mix test --warnings-as-errors
       - run: mix dialyzer
+      - run: scripts/ci/check_package.sh
+      - run: scripts/ci/host_release_smoke.sh

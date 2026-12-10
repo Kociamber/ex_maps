@@ -8,6 +8,12 @@
     - Replaced Travis CI with GitHub Actions (Elixir 1.17 / OTP 27 and Elixir 1.20 / OTP 29)
     - Stopped tracking the Dialyzer PLT (`priv/plts`); it is now built in `_build/plts`
     - Updated credo, dialyxir and ex_doc; removed unused entries from `mix.lock`
+    - Stopped starting `:wx`, `:observer` and `:runtime_tools`; headless releases now boot.
+      Hosts that use them must add them to their own `extra_applications`
+    - Removed the unused `shards` dependency (and the `n_shards` cache option from `config/config.exs`)
+    - Requires Elixir `~> 1.17`; stay on 1.1.3 for Elixir 1.12-1.16
+    - The Hex package ships only `lib`, `mix.exs`, `.formatter.exs`, README, LICENSE and CHANGELOG
+      (no Dialyzer PLT) and has the correct description; the CHANGELOG is back in the docs
 
 ### 1.0.0 - 30-08-2018
 ### Added

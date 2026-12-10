@@ -7,13 +7,15 @@ defmodule ExMaps.MixProject do
       app: :ex_maps,
       name: "ExMaps",
       version: "1.1.3",
-      description: "OpenWeatherMap API Elixir client.",
+      elixir: "~> 1.17",
+      description: "Google Maps Directions and Distance Matrix (Legacy) API client",
       source_url: @github_url,
       homepage_url: @github_url,
       package: [
         maintainers: ["Rafał Kociszewski"],
         licenses: ["MIT"],
-        links: %{"GitHub" => @github_url}
+        links: %{"GitHub" => @github_url},
+        files: ~w(lib .formatter.exs mix.exs README.md LICENSE.md CHANGELOG.md)
       ],
       dialyzer: [
         plt_file: {:no_warn, "_build/plts/dialyzer.plt"},
@@ -24,14 +26,14 @@ defmodule ExMaps.MixProject do
       deps: deps(),
       docs: [
         main: "readme",
-        extras: ["README.md"]
+        extras: ["README.md", "CHANGELOG.md"]
       ]
     ]
   end
 
   def application do
     [
-      extra_applications: [:logger, :wx, :observer, :runtime_tools],
+      extra_applications: [:logger],
       mod: {ExMaps.Application, []}
     ]
   end
@@ -47,8 +49,7 @@ defmodule ExMaps.MixProject do
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
       {:httpoison, "~> 2.0"},
       {:jason, "~> 1.4"},
-      {:nebulex, "~> 2.6"},
-      {:shards, "~> 1.1"}
+      {:nebulex, "~> 2.6"}
     ]
   end
 end
