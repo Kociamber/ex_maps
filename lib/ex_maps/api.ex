@@ -5,7 +5,21 @@ defmodule ExMaps.Api do
   This module is responsible for building request strings, sending requests to the
   Google Maps API, and parsing the responses.
   """
-  alias ExMaps.RequestString
+  alias ExMaps.{Request, RequestString}
+
+  @doc """
+  Sends a request built by `ExMaps.Request.build/3` and parses the response.
+
+  The configured API key is appended to the query parameters here, never earlier.
+  """
+  @spec send_and_parse_request(Request.t()) ::
+          map() | {:error, term()} | {:error, atom(), binary()}
+  def send_and_parse_request(request) do
+    request
+    |> RequestString.url()
+    |> call_api()
+    |> parse_response()
+  end
 
   @doc """
   Sends a request to the Google Maps API with the given coordinates and options,

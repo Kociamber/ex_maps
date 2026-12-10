@@ -61,7 +61,7 @@ defmodule ExMaps.DistanceMatrixCoordinator do
   def handle_call({:spawn_workers, coordinates, options}, _from, _state) do
     worker_tasks =
       Enum.map(coordinates, fn coord ->
-        Task.async(Worker, :get_results, [coord, options])
+        Task.async(Worker, :get_results, [:distance_matrix, coord, options])
       end)
 
     results = Enum.map(worker_tasks, &Task.await/1)

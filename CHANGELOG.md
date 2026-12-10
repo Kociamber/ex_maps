@@ -14,6 +14,21 @@
     - Requires Elixir `~> 1.17`; stay on 1.1.3 for Elixir 1.12-1.16
     - The Hex package ships only `lib`, `mix.exs`, `.formatter.exs`, README, LICENSE and CHANGELOG
       (no Dialyzer PLT) and has the correct description; the CHANGELOG is back in the docs
+    - Added `ExMaps.Request.build/3`: requests are validated and URL-encoded (RFC 3986), so spaces,
+      `&`, `+`, `#` and non-ASCII characters reach Google unchanged; integer coordinates work
+    - `alternatives: true`, waypoint optimization (`{:optimize, true}` in `waypoints` or
+      `optimize_waypoints: true`), `departure_time: :now` and `DateTime` times are now sent
+    - Changed: the function decides the service; `get_directions/2` with `origins`/`destinations`
+      (or `get_distance_matrix/2` with `origin`/`destination`, string or empty lists) returns
+      `{:error, {:invalid_request, reason}}` for that item instead of calling the other API
+    - Changed: invalid values of known options return `{:error, {:invalid_option, key}}` and
+      out-of-range coordinates `{:error, {:invalid_request, :invalid_coordinates}}`, with no request;
+      unknown option keys are still ignored
+    - Changed: `output_format: :xml` returns `{:error, :unsupported_output_format}` with no request;
+      `protocol: :http` is ignored and HTTPS is always used
+    - Changed: floats are sent in fixed-point notation with at most 7 decimals
+    - Deprecated `ExMaps.RequestString.build/2`; it now returns the encoded URL and raises
+      `ArgumentError` on invalid input
 
 ### 1.0.0 - 30-08-2018
 ### Added
