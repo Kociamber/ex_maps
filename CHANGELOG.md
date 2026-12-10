@@ -29,6 +29,16 @@
     - Changed: floats are sent in fixed-point notation with at most 7 decimals
     - Deprecated `ExMaps.RequestString.build/2`; it now returns the encoded URL and raises
       `ArgumentError` on invalid input
+    - Added `ExMaps.HTTP`: requests use a dedicated, supervised hackney pool `:ex_maps`
+      (`config :ex_maps, :max_connections`, default 50), a 10 s response timeout
+      (`:recv_timeout`) and a 5 s connect timeout (`:connect_timeout`)
+    - A missing (`nil` or `""`) API key returns `{:error, :missing_api_key}` without sending a request
+    - The API key no longer appears in logs, exit reasons or returned terms
+    - Changed: HTTP 403, 429 and other unmatched statuses (including 3xx) no longer crash the caller;
+      they return `{:error, :forbidden, body}`, `{:error, :too_many_requests, body}` and
+      `{:error, {:unexpected_status, status}, body}`
+    - Changed: `ExMaps.Api.send_and_parse_request/2` returns `{:error, reason}` for input rejected by
+      `ExMaps.Request.build/3` instead of raising
 
 ### 1.0.0 - 30-08-2018
 ### Added

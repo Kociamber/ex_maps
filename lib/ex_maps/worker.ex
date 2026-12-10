@@ -5,7 +5,7 @@ defmodule ExMaps.Worker do
   """
   alias ExMaps.{Api, Cache, Request}
 
-  @type result :: map() | {:error, term()} | {:error, atom(), binary()}
+  @type result :: Api.result()
 
   @doc """
   Returns the `service` result for one coordinates item and the given options.

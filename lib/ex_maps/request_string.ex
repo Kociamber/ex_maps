@@ -9,7 +9,7 @@ defmodule ExMaps.RequestString do
   `config :ex_maps, legacy_base_url: "http://localhost:4000"` (scheme, host and optional
   port, no trailing slash).
   """
-  alias ExMaps.Request
+  alias ExMaps.{HTTP, Request}
 
   @doc deprecated: "Use ExMaps.get_directions/2 or ExMaps.get_distance_matrix/2"
   @doc """
@@ -36,13 +36,6 @@ defmodule ExMaps.RequestString do
   @doc false
   @spec url(Request.t()) :: String.t()
   def url(%{path: path, params: params}) do
-    query =
-      URI.encode_query(params ++ [{"key", Application.get_env(:ex_maps, :api_key)}], :rfc3986)
-
-    base_url() <> path <> "?" <> query
-  end
-
-  defp base_url do
-    Application.get_env(:ex_maps, :legacy_base_url) || "https://maps.googleapis.com"
+    HTTP.url(path, params, Application.get_env(:ex_maps, :api_key))
   end
 end
