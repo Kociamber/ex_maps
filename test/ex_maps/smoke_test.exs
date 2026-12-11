@@ -11,7 +11,7 @@ defmodule ExMaps.SmokeTest do
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK", "routes" => []})
 
     assert ExMaps.get_directions([%{origin: "A", destination: "B"}]) == [
-             %{"status" => "OK", "routes" => []}
+             {:ok, %{"status" => "OK", "routes" => []}}
            ]
 
     assert_received {:fake_google_request, conn}

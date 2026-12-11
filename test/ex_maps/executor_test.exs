@@ -3,7 +3,7 @@ defmodule ExMaps.ExecutorTest do
 
   import ExUnit.CaptureLog, only: [capture_log: 1]
 
-  alias ExMaps.{Executor, FakeGoogle}
+  alias ExMaps.{Error, Execution, Executor, FakeGoogle}
 
   doctest Executor
 
@@ -56,7 +56,7 @@ defmodule ExMaps.ExecutorTest do
   defp requests(counter), do: Agent.get(counter, & &1.requests)
   defp max_in_flight(counter), do: Agent.get(counter, & &1.max_in_flight)
 
-  defp origins(results), do: Enum.map(results, & &1["origin"])
+  defp origins(results), do: Enum.map(results, &elem(&1, 1)["origin"])
 
   test "(a) a fast call does not wait behind a slow one", %{bypass: bypass, counter: counter} do
     stub_google(bypass, counter)
@@ -70,7 +70,7 @@ defmodule ExMaps.ExecutorTest do
     assert origins(Task.await(slow)) == ["slow@1000"]
   end
 
-  test "(b) a crashing item becomes {:error, :worker_crashed} and nothing else is affected", %{
+  test "(b) a crashing item becomes a :worker_crashed error and nothing else is affected", %{
     bypass: bypass,
     counter: counter
   } do
@@ -78,14 +78,19 @@ defmodule ExMaps.ExecutorTest do
     other_caller = Task.async(fn -> ExMaps.get_directions([item("other", 300)]) end)
 
     capture_log(fn ->
-      assert Executor.run(
+      assert Execution.run(
                [1, :boom, 3],
                fn
                  :boom -> raise "x"
                  i -> {:ok, i}
                end,
-               []
-             ) == [{:ok, 1}, {:error, :worker_crashed}, {:ok, 3}]
+               10,
+               15_000
+             ) == [
+               {:ok, 1},
+               {:error, %Error{reason: :worker_crashed, message: "the request process crashed"}},
+               {:ok, 3}
+             ]
     end)
 
     assert origins(Task.await(other_caller)) == ["other@300"]
@@ -99,7 +104,7 @@ defmodule ExMaps.ExecutorTest do
     assert max_in_flight(counter) >= 2
   end
 
-  test "(d) an item slower than :timeout returns {:error, :timeout} without an exit", %{
+  test "(d) an item slower than :timeout returns a :timeout error without an exit", %{
     bypass: bypass,
     counter: counter
   } do
@@ -109,7 +114,10 @@ defmodule ExMaps.ExecutorTest do
     {elapsed_us, result} =
       :timer.tc(fn -> ExMaps.get_directions([item("late", 1_500)], timeout: 200) end)
 
-    assert result == [{:error, :timeout}]
+    assert result == [
+             {:error, %Error{reason: :timeout, message: "no response within 200 ms"}}
+           ]
+
     assert elapsed_us < 900_000
     refute_receive {:EXIT, _pid, _reason}, 100
     assert Process.alive?(self())
@@ -153,11 +161,18 @@ defmodule ExMaps.ExecutorTest do
   end
 
   for key <- [:max_concurrency, :timeout], value <- [0, -1, 1.5, :infinity, "10", nil] do
-    test "#{key}: #{inspect(value)} returns {:error, {:invalid_option, #{inspect(key)}}} per item",
+    test "#{key}: #{inspect(value)} returns an :invalid_input error per item",
          %{bypass: bypass, counter: counter} do
       stub_google(bypass, counter)
       options = [{unquote(key), unquote(Macro.escape(value))}]
-      error = {:error, {:invalid_option, unquote(key)}}
+
+      error =
+        {:error,
+         %Error{
+           reason: :invalid_input,
+           details: {:invalid_option, unquote(key)},
+           message: "invalid value for option #{inspect(unquote(key))}"
+         }}
 
       assert ExMaps.get_directions([item("a"), item("b")], options) == [error, error]
 
@@ -168,14 +183,22 @@ defmodule ExMaps.ExecutorTest do
     end
   end
 
-  test "an invalid configured value is rejected like an invalid option", %{
+  test "an invalid configured value returns an :invalid_config error per item", %{
     bypass: bypass,
     counter: counter
   } do
     put_env(:timeout, :infinity)
     stub_google(bypass, counter)
 
-    assert ExMaps.get_directions([item("a")]) == [{:error, {:invalid_option, :timeout}}]
+    assert ExMaps.get_directions([item("a")]) == [
+             {:error,
+              %Error{
+                reason: :invalid_config,
+                details: {:invalid_config, :timeout},
+                message: "config :ex_maps, :timeout must be a positive integer"
+              }}
+           ]
+
     assert requests(counter) == 0
   end
 
@@ -206,7 +229,8 @@ defmodule ExMaps.ExecutorTest do
     stub_google(bypass, counter, 403)
 
     for i <- 1..50 do
-      assert [{:error, :forbidden, _body}] = ExMaps.get_directions([item("burst#{i}")])
+      assert [{:error, %Error{reason: :permission_denied, http_status: 403}}] =
+               ExMaps.get_directions([item("burst#{i}")])
     end
 
     assert requests(counter) == 50

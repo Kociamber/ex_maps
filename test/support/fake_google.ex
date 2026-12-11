@@ -9,7 +9,8 @@ defmodule ExMaps.FakeGoogle do
 
       test "returns the decoded body", %{bypass: bypass} do
         ExMaps.FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
-        assert [%{"status" => "OK"}] = ExMaps.get_directions([%{origin: "A", destination: "B"}])
+        assert [{:ok, %{"status" => "OK"}}] =
+                 ExMaps.get_directions([%{origin: "A", destination: "B"}])
         assert_received {:fake_google_request, %Plug.Conn{}}
       end
 

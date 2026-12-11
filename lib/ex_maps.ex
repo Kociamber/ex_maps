@@ -11,19 +11,22 @@ defmodule ExMaps do
   `:max_concurrency` at a time, each for at most `:timeout` milliseconds. A slow or crashing
   item returns an error for that item only.
 
-  A result is the decoded Google JSON map, whatever its `"status"` (check it), or an error
-  tuple, see `t:error/0`. Requests always use HTTPS and the API key never appears in results.
+  A result is `{:ok, map}` with the decoded Google JSON map when its `"status"` is `"OK"` or
+  `"ZERO_RESULTS"`, otherwise `{:error, %ExMaps.Error{}}`, see `t:result/0`. Requests always use
+  HTTPS and the API key never appears in results.
 
   ## Configuration
 
       # config/runtime.exs
       config :ex_maps, api_key: System.get_env("MAPS_API_KEY")
   """
-  alias ExMaps.{Executor, Worker}
+  alias ExMaps.{Execution, Legacy, Worker}
+
+  @execution_keys [:timeout, :max_concurrency]
 
   @typedoc """
-  Format of the response. Only `:json` is supported; `:xml` returns
-  `{:error, :unsupported_output_format}` without sending a request.
+  Format of the response. Only `:json` is supported; `:xml` returns an `:invalid_input` error
+  with `{:invalid_option, :output_format}` without sending a request.
   """
   @type output_format :: :json | :xml
 
@@ -91,15 +94,19 @@ defmodule ExMaps do
 
     * `:max_concurrency` - items of one call requested at the same time, default
       `config :ex_maps, :max_concurrency` or `10`.
-    * `:timeout` - milliseconds one item may take before it returns `{:error, :timeout}`,
+    * `:timeout` - milliseconds one item may take before it returns a `:timeout` error,
       default `config :ex_maps, :timeout` or `15_000`.
     * `:output_format` - `:json`; `:xml` is rejected.
     * `:protocol` - ignored.
 
-  An invalid value returns `{:error, {:invalid_option, key}}` for the item (for every item when
-  the key is `:max_concurrency` or `:timeout`) and no request is sent. Any other key is rejected:
-  every item with a valid shape returns `{:error, {:unknown_option, key}}` (options that are not a
-  keyword list: `{:error, {:invalid_request, :expected_keyword_options}}`) and no request is sent.
+  Invalid options return `{:error, %ExMaps.Error{reason: :invalid_input}}` and no request is
+  sent: for every item when the options are not a keyword list
+  (`{:invalid_request, :expected_keyword_options}`) or `:max_concurrency` or `:timeout` is not a
+  positive integer or is given more than once (`{:invalid_option, key}`); otherwise for every
+  item with a valid shape, with `{:unknown_option, key}` for an unsupported key and
+  `{:invalid_option, key}` for an invalid value. An invalid `config :ex_maps, :max_concurrency`
+  or `:timeout` returns `{:error, %ExMaps.Error{reason: :invalid_config}}` with
+  `{:invalid_config, key}` for every item.
   """
   @type option ::
           {:mode, mode()}
@@ -123,90 +130,75 @@ defmodule ExMaps do
   @type options :: [option()]
 
   @typedoc """
-  HTTP status class of a response Google answered with an error status.
+  The result of one request item: `{:ok, map}` with the decoded Google JSON map, or
+  `{:error, %ExMaps.Error{}}`.
 
-  `:bad_request` (400), `:api_key_invalid` (401), `:forbidden` (403), `:not_found` (404),
-  `:too_many_requests` (429), `:server_error` (500 and above) or
-  `{:unexpected_status, status}` for any other status.
+  `"OK"` and `"ZERO_RESULTS"` (no route) are successes; any other `"status"` in a 200 response
+  is an error with `http_status: 200` and `google_status` set to the status. Distance Matrix
+  element statuses stay inside the map. See `ExMaps.Error` for the reasons.
   """
-  @type http_error ::
-          :bad_request
-          | :api_key_invalid
-          | :forbidden
-          | :not_found
-          | :too_many_requests
-          | :server_error
-          | {:unexpected_status, non_neg_integer()}
-
-  @typedoc """
-  Why a request item has no result. No request is sent for the input and configuration errors.
-
-    * `{:invalid_request, reason}` - the item does not match the function, has a latitude
-      outside -90..90 or a longitude outside -180..180, or the options are not a keyword list.
-    * `{:unknown_option, key}` - the options contain an unsupported key.
-    * `{:invalid_option, key}` - invalid value of a known option.
-    * `:unsupported_output_format` - `output_format: :xml`.
-    * `{:invalid_config, :api_key}` - an `:api_key` that is neither a string nor a charlist.
-    * `:missing_api_key` - `config :ex_maps, :api_key` is `nil`, `""` or `~c""`.
-    * `{http_error, body}` - Google answered with an error HTTP status; `body` is the raw body.
-    * `%Jason.DecodeError{}` - a 200 response whose body is not JSON.
-    * `:timeout` - the item took longer than `:timeout`, or the HTTP response timed out.
-    * `:worker_crashed` - the item crashed.
-    * any other term - a transport error reason, for example `:econnrefused` or `:nxdomain`.
-  """
-  @type error ::
-          {:error,
-           {:invalid_request,
-            :expected_origin_and_destination
-            | :expected_origins_and_destinations
-            | :invalid_coordinates
-            | :expected_keyword_options}
-           | {:unknown_option, atom()}
-           | {:invalid_option, atom()}
-           | :unsupported_output_format
-           | {:invalid_config, :api_key}
-           | :missing_api_key
-           | Jason.DecodeError.t()
-           | :timeout
-           | :worker_crashed
-           | term()}
-          | {:error, http_error(), body :: binary()}
-
-  @typedoc """
-  The result of one request item: the decoded Google JSON map (with any `"status"`) or an error.
-  """
-  @type result :: map() | error()
+  @type result :: {:ok, map()} | {:error, ExMaps.Error.t()}
 
   @doc """
   Returns directions for every `%{origin: waypoint, destination: waypoint}` item.
 
+  `coordinates` must be a list; any other term raises `FunctionClauseError`.
+
   ## Examples
 
       iex> ExMaps.get_directions([%{origin: "Warsaw", destination: "Amsterdam"}], units: :metric)
-      [%{"geocoded_waypoints" => ..., "status" => "OK"}]
+      [{:ok, %{"geocoded_waypoints" => ..., "status" => "OK"}}]
 
   """
   @spec get_directions(coordinates(), options()) :: [result()]
-  def get_directions(coordinates, options \\ []) when is_list(coordinates) do
-    Executor.run(coordinates, &Worker.get_results(:directions, &1, options), options)
-  end
+  def get_directions(coordinates, options \\ []) when is_list(coordinates),
+    do: run(:directions, coordinates, options)
 
   @doc """
   Returns travel distances and times for every `%{origins: [waypoint], destinations: [waypoint]}`
   item.
 
+  `matrix_coordinates` must be a list; any other term raises `FunctionClauseError`.
+
   ## Examples
 
       iex> ExMaps.get_distance_matrix([%{origins: ["Warsaw", "Kraków"], destinations: ["Amsterdam", "Utrecht"]}], language: "pl")
-      [%{"destination_addresses" => ..., "status" => "OK"}]
+      [{:ok, %{"destination_addresses" => ..., "status" => "OK"}}]
 
   """
   @spec get_distance_matrix(matrix_coordinates(), options()) :: [result()]
-  def get_distance_matrix(matrix_coordinates, options \\ []) do
-    Executor.run(
-      matrix_coordinates,
-      &Worker.get_results(:distance_matrix, &1, options),
-      options
-    )
+  def get_distance_matrix(matrix_coordinates, options \\ []) when is_list(matrix_coordinates),
+    do: run(:distance_matrix, matrix_coordinates, options)
+
+  defp run(_service, [], _options), do: []
+
+  defp run(service, coordinates, options) do
+    case execution(options) do
+      {:ok, max_concurrency, timeout, request_options} ->
+        items = List.to_tuple(coordinates)
+
+        # Items are indices so a crash report never prints a request.
+        Execution.run(
+          Enum.to_list(0..(tuple_size(items) - 1)),
+          &Worker.get_results(service, elem(items, &1), request_options),
+          max_concurrency,
+          timeout
+        )
+
+      {:error, _error} = error ->
+        Enum.map(coordinates, fn _item -> error end)
+    end
   end
+
+  defp execution(options) when is_list(options) do
+    with {:ok, %{timeout: timeout_option, max_concurrency: max_concurrency_option}, rest} <-
+           Execution.split(options, @execution_keys),
+         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option),
+         {:ok, max_concurrency} <- Execution.resolve(:max_concurrency, max_concurrency_option) do
+      {:ok, max_concurrency, timeout, rest}
+    end
+  end
+
+  defp execution(_options),
+    do: Legacy.Response.invalid_input({:invalid_request, :expected_keyword_options})
 end

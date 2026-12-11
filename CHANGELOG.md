@@ -26,6 +26,20 @@
 - TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)
 - Legacy functions reject unknown option keys for every item, with no request (they were
   ignored); `:protocol` and `:output_format` are still accepted
+- `get_directions/2` and `get_distance_matrix/2` return `{:ok, map}` or
+  `{:error, %ExMaps.Error{}}` per item, like `ExMaps.Routes` (were a bare map, `{:error, reason}`
+  or `{:error, http_error, body}`); the raw error body is no longer returned
+- Google body statuses other than `OK` and `ZERO_RESULTS` (`REQUEST_DENIED`, `OVER_QUERY_LIMIT`,
+  `INVALID_REQUEST`, …) are errors with `google_status` set and `http_status` 200; Distance
+  Matrix element statuses stay inside the map
+- HTTP 401 is reason `:unauthenticated`, 403 `:permission_denied`, 429 `:rate_limited` (were
+  `:api_key_invalid`, `:forbidden`, `:too_many_requests`)
+- No answer within `:recv_timeout`, a connect timeout and a busy pool are reason `:transport`
+  (`{:transport, :timeout | :checkout_timeout}`); only the ExMaps `:timeout` deadline is reason
+  `:timeout`
+- An invalid config `:timeout` or `:max_concurrency` is `:invalid_config`, an invalid or
+  duplicated option `:invalid_input`
+- Crash reports of legacy items no longer include the request (items run as indices)
 
 ### Removed
 

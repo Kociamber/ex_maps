@@ -3,7 +3,7 @@ defmodule ExMaps.ApiTest do
 
   import ExUnit.CaptureLog, only: [with_log: 1]
 
-  alias ExMaps.{FakeGoogle, FinchHelpers, HTTP}
+  alias ExMaps.{Error, FakeGoogle, FinchHelpers, HTTP}
   alias Plug.Conn
 
   @key "TEST_SECRET_KEY"
@@ -33,24 +33,52 @@ defmodule ExMaps.ApiTest do
 
   defp get_directions, do: without_secret_leak(fn -> ExMaps.get_directions([@directions]) end)
 
-  test "HTTP 200 with JSON returns the decoded map", %{bypass: bypass} do
+  test "HTTP 200 with JSON returns {:ok, decoded map}", %{bypass: bypass} do
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK", "routes" => [%{"summary" => "A1"}]})
 
-    assert get_directions() == [%{"status" => "OK", "routes" => [%{"summary" => "A1"}]}]
+    assert get_directions() == [{:ok, %{"status" => "OK", "routes" => [%{"summary" => "A1"}]}}]
   end
 
-  test "HTTP 200 with invalid JSON returns {:error, %Jason.DecodeError{}}", %{bypass: bypass} do
+  test "HTTP 200 with invalid JSON returns an :invalid_json error", %{bypass: bypass} do
     Bypass.expect_once(bypass, fn conn -> Conn.resp(conn, 200, "<DirectionsResponse/>") end)
 
-    assert [{:error, %Jason.DecodeError{}}] = get_directions()
+    assert get_directions() == [
+             {:error,
+              %Error{
+                reason: :invalid_response,
+                details: :invalid_json,
+                message: "the response body is not valid JSON",
+                http_status: 200
+              }}
+           ]
   end
 
-  for status <- ["REQUEST_DENIED", "OVER_QUERY_LIMIT", "ZERO_RESULTS"] do
-    test "HTTP 200 with body status #{status} returns the map unchanged", %{bypass: bypass} do
-      body = %{"status" => unquote(status), "routes" => []}
-      FakeGoogle.expect_json(bypass, 200, body)
+  test "HTTP 200 with body status ZERO_RESULTS returns {:ok, map}", %{bypass: bypass} do
+    body = %{"status" => "ZERO_RESULTS", "routes" => []}
+    FakeGoogle.expect_json(bypass, 200, body)
 
-      assert get_directions() == [body]
+    assert get_directions() == [{:ok, body}]
+  end
+
+  for {status, reason} <- [
+        {"REQUEST_DENIED", :permission_denied},
+        {"OVER_QUERY_LIMIT", :rate_limited}
+      ] do
+    test "HTTP 200 with body status #{status} returns a #{inspect(reason)} error", %{
+      bypass: bypass
+    } do
+      FakeGoogle.expect_json(bypass, 200, %{"status" => unquote(status), "routes" => []})
+
+      assert get_directions() == [
+               {:error,
+                %Error{
+                  reason: unquote(reason),
+                  details: [],
+                  message: "Google returned status #{unquote(status)}",
+                  http_status: 200,
+                  google_status: unquote(status)
+                }}
+             ]
     end
   end
 
@@ -77,25 +105,32 @@ defmodule ExMaps.ApiTest do
 
     assert without_secret_leak(fn ->
              ExMaps.get_distance_matrix([%{origins: ["A"], destinations: ["B", "C"]}])
-           end) == [body]
+           end) == [{:ok, body}]
   end
 
   for {status, reason} <- [
         {400, :bad_request},
-        {401, :api_key_invalid},
-        {403, :forbidden},
+        {401, :unauthenticated},
+        {403, :permission_denied},
         {404, :not_found},
-        {418, {:unexpected_status, 418}},
-        {429, :too_many_requests},
+        {418, :unexpected_status},
+        {429, :rate_limited},
         {500, :server_error},
         {503, :server_error},
-        {302, {:unexpected_status, 302}}
+        {302, :unexpected_status}
       ] do
-    test "HTTP #{status} returns {:error, #{inspect(reason)}, body}", %{bypass: bypass} do
+    test "HTTP #{status} returns a #{inspect(reason)} error", %{bypass: bypass} do
       FakeGoogle.expect_json(bypass, unquote(status), @error_body)
 
       assert get_directions() == [
-               {:error, unquote(Macro.escape(reason)), Jason.encode!(@error_body)}
+               {:error,
+                %Error{
+                  reason: unquote(reason),
+                  details: [],
+                  message: "denied",
+                  http_status: unquote(status),
+                  google_status: "REQUEST_DENIED"
+                }}
              ]
     end
   end
@@ -107,16 +142,24 @@ defmodule ExMaps.ApiTest do
       |> Conn.resp(302, "")
     end)
 
-    assert get_directions() == [{:error, {:unexpected_status, 302}, ""}]
+    assert get_directions() == [
+             {:error,
+              %Error{
+                reason: :unexpected_status,
+                message: "Google returned HTTP 302",
+                http_status: 302
+              }}
+           ]
   end
 
-  test "a refused connection returns {:error, :econnrefused}", %{bypass: bypass} do
+  test "a refused connection returns a :transport error", %{bypass: bypass} do
     Bypass.down(bypass)
 
-    assert get_directions() == [{:error, :econnrefused}]
+    assert [{:error, %Error{reason: :transport, details: {:transport, :econnrefused}}}] =
+             get_directions()
   end
 
-  test "a response slower than :recv_timeout returns {:error, :timeout}", %{bypass: bypass} do
+  test "a response slower than :recv_timeout returns a :transport timeout", %{bypass: bypass} do
     put_env(:recv_timeout, 100)
     test_pid = self()
 
@@ -128,18 +171,20 @@ defmodule ExMaps.ApiTest do
       FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
     end)
 
-    assert get_directions() == [{:error, :timeout}]
+    assert [{:error, %Error{reason: :transport, details: {:transport, :timeout}}}] =
+             get_directions()
+
     assert_receive :slow_response_sent, 1_000
   end
 
-  for {key, reason} <- [
-        {nil, :missing_api_key},
-        {"", :missing_api_key},
-        {~c"", :missing_api_key},
-        {{@key}, {:invalid_config, :api_key}},
-        {%{key: @key}, {:invalid_config, :api_key}}
+  for {key, reason, details} <- [
+        {nil, :missing_api_key, nil},
+        {"", :missing_api_key, nil},
+        {~c"", :missing_api_key, nil},
+        {{@key}, :invalid_config, {:invalid_config, :api_key}},
+        {%{key: @key}, :invalid_config, {:invalid_config, :api_key}}
       ] do
-    test "api_key #{inspect(key)} returns #{inspect({:error, reason})} without a request", %{
+    test "api_key #{inspect(key)} returns a #{inspect(reason)} error without a request", %{
       bypass: bypass
     } do
       put_env(:api_key, unquote(Macro.escape(key)))
@@ -150,7 +195,16 @@ defmodule ExMaps.ApiTest do
         FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
       end)
 
-      assert get_directions() == [{:error, unquote(Macro.escape(reason))}]
+      assert [
+               {:error,
+                %Error{
+                  reason: unquote(reason),
+                  details: unquote(Macro.escape(details)),
+                  http_status: nil,
+                  google_status: nil
+                }}
+             ] = get_directions()
+
       refute_received :called
     end
   end
@@ -159,7 +213,7 @@ defmodule ExMaps.ApiTest do
     put_env(:api_key, String.to_charlist(@key))
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
 
-    assert get_directions() == [%{"status" => "OK"}]
+    assert get_directions() == [{:ok, %{"status" => "OK"}}]
     assert_received {:fake_google_request, conn}
     assert conn.query_string == "origin=A&destination=B&key=#{@key}"
   end
@@ -248,7 +302,15 @@ defmodule ExMaps.ApiTest do
         ExMaps.get_directions([@directions, @directions], max_concurrency: 2)
       end)
 
-    assert Enum.sort(results) == Enum.sort([%{"status" => "OK"}, {:error, :checkout_timeout}])
+    assert {:ok, %{"status" => "OK"}} in results
+
+    assert Enum.any?(
+             results,
+             &match?(
+               {:error, %Error{reason: :transport, details: {:transport, :checkout_timeout}}},
+               &1
+             )
+           )
   end
 
   for status <- [503, 429] do
@@ -259,7 +321,7 @@ defmodule ExMaps.ApiTest do
         FakeGoogle.json_response(conn, unquote(status), @error_body)
       end)
 
-      assert [{:error, _reason, _body}] = get_directions()
+      assert [{:error, %Error{http_status: unquote(status)}}] = get_directions()
       assert requests(counter, "/maps/api/directions/json") == 1
     end
   end
@@ -296,11 +358,12 @@ defmodule ExMaps.ApiTest do
       })
     end)
 
-    assert get_directions() == [{:error, :server_error, Jason.encode!(@error_body)}]
+    assert [{:error, %Error{reason: :server_error, http_status: 503}}] = get_directions()
 
-    assert without_secret_leak(fn ->
-             ExMaps.get_distance_matrix([%{origins: ["A"], destinations: ["B"]}])
-           end) == [{:error, {:unexpected_status, 302}, ""}]
+    assert [{:error, %Error{reason: :unexpected_status, http_status: 302}}] =
+             without_secret_leak(fn ->
+               ExMaps.get_distance_matrix([%{origins: ["A"], destinations: ["B"]}])
+             end)
 
     assert {:error, %ExMaps.Error{reason: :permission_denied, http_status: 403}} =
              without_secret_leak(fn ->
@@ -318,7 +381,7 @@ defmodule ExMaps.ApiTest do
   test "requests do not ask for a compressed response", %{bypass: bypass} do
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
 
-    assert get_directions() == [%{"status" => "OK"}]
+    assert get_directions() == [{:ok, %{"status" => "OK"}}]
     assert_received {:fake_google_request, conn}
     assert Conn.get_req_header(conn, "accept-encoding") == []
   end

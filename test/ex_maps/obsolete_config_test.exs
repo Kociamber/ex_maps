@@ -19,8 +19,8 @@ defmodule ExMaps.ObsoleteConfigTest do
       FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
     end)
 
-    assert ExMaps.get_directions([@directions]) == [%{"status" => "OK"}]
-    assert ExMaps.get_directions([@directions]) == [%{"status" => "OK"}]
+    assert ExMaps.get_directions([@directions]) == [{:ok, %{"status" => "OK"}}]
+    assert ExMaps.get_directions([@directions]) == [{:ok, %{"status" => "OK"}}]
     assert Agent.get(counter, & &1) == 2
   end
 

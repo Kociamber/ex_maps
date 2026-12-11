@@ -1,7 +1,7 @@
 defmodule ExMaps.RequestWireTest do
   use ExUnit.Case, async: false
 
-  alias ExMaps.FakeGoogle
+  alias ExMaps.{Error, FakeGoogle}
 
   setup {FakeGoogle, :setup_bypass}
 
@@ -18,7 +18,7 @@ defmodule ExMaps.RequestWireTest do
 
       assert ExMaps.get_directions([
                %{origin: unquote(Macro.escape(origin)), destination: "Warszawa Centralna"}
-             ]) == [%{"status" => "OK"}]
+             ]) == [{:ok, %{"status" => "OK"}}]
 
       assert_received {:fake_google_request, conn}
 
@@ -34,7 +34,7 @@ defmodule ExMaps.RequestWireTest do
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
 
     assert ExMaps.get_distance_matrix([%{origins: ["A", "B"], destinations: ["C"]}]) == [
-             %{"status" => "OK"}
+             {:ok, %{"status" => "OK"}}
            ]
 
     assert_received {:fake_google_request, conn}
@@ -50,17 +50,31 @@ defmodule ExMaps.RequestWireTest do
              %{origin: "A", destination: "B"},
              %{origin: {91, 0}, destination: "B"}
            ]) == [
-             {:error, {:invalid_request, :expected_origin_and_destination}},
-             %{"status" => "OK"},
-             {:error, {:invalid_request, :invalid_coordinates}}
+             invalid_input(
+               {:invalid_request, :expected_origin_and_destination},
+               "expected %{origin: waypoint, destination: waypoint}"
+             ),
+             {:ok, %{"status" => "OK"}},
+             invalid_input(
+               {:invalid_request, :invalid_coordinates},
+               "latitude must be within -90..90 and longitude within -180..180"
+             )
            ]
 
     assert ExMaps.get_distance_matrix([%{origin: "A", destination: "B"}], mode: :flying) == [
-             {:error, {:invalid_request, :expected_origins_and_destinations}}
+             invalid_input(
+               {:invalid_request, :expected_origins_and_destinations},
+               "expected %{origins: [waypoint, ...], destinations: [waypoint, ...]}"
+             )
            ]
 
     assert ExMaps.get_directions([%{origin: "A", destination: "B"}], output_format: :xml) == [
-             {:error, :unsupported_output_format}
+             {:error,
+              %Error{
+                reason: :invalid_input,
+                details: {:invalid_option, :output_format},
+                message: "output_format :xml is not supported"
+              }}
            ]
 
     assert_received {:fake_google_request, _conn}
@@ -78,8 +92,8 @@ defmodule ExMaps.RequestWireTest do
     item = %{origin: "A", destination: "B"}
 
     assert ExMaps.get_directions([item, item], ttl: 1) == [
-             {:error, {:unknown_option, :ttl}},
-             {:error, {:unknown_option, :ttl}}
+             invalid_input({:unknown_option, :ttl}, "unknown option :ttl"),
+             invalid_input({:unknown_option, :ttl}, "unknown option :ttl")
            ]
 
     refute_received :called
@@ -87,7 +101,10 @@ defmodule ExMaps.RequestWireTest do
 
   test "execution options are checked before unknown options" do
     assert ExMaps.get_directions([%{origin: "A", destination: "B"}], timeout: 0, foo: 1) == [
-             {:error, {:invalid_option, :timeout}}
+             invalid_input({:invalid_option, :timeout}, "invalid value for option :timeout")
            ]
   end
+
+  defp invalid_input(details, message),
+    do: {:error, %Error{reason: :invalid_input, details: details, message: message}}
 end

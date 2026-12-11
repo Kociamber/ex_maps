@@ -28,7 +28,7 @@ defmodule GetDistanceMatrixTest do
     # check whether a list of maps is returned
     assert is_list(result)
     assert result != []
-    map = List.first(result)
+    assert [{:ok, map}] = result
     assert is_map(map)
     # check response status
     assert Map.get(map, "status") == "OK"
@@ -43,7 +43,7 @@ defmodule GetDistanceMatrixTest do
     # check whether a list of maps is returned
     assert is_list(result)
     assert result != []
-    map = List.first(result)
+    assert [{:ok, map}] = result
     assert is_map(map)
     # check response units and status
     units =
