@@ -10,6 +10,9 @@
   mask, in a supervised task bounded by `:timeout`. Results are `{:ok, decoded_json}` (matrix
   elements sorted by origin and destination index, missing indices set to 0, element errors kept)
   or `{:error, %ExMaps.Error{}}`; nothing is cached or retried
+- `ExMaps.Routes.compute_routes_batch/2`: many `compute_routes` requests with bounded
+  concurrency (`:max_concurrency`, default 10), a per-request `:timeout` and results in input
+  order; a failure affects only its own element
 - `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
   `google_status`) returned by the Routes API functions
 - `config :ex_maps, :routes_base_url` (testing or proxy aid; default

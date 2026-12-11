@@ -1,7 +1,8 @@
 defmodule ExMaps.Routes do
   @moduledoc """
   A client for the Google Maps [Routes API](https://developers.google.com/maps/documentation/routes):
-  `compute_routes/2` (`computeRoutes`) and `compute_route_matrix/2` (`computeRouteMatrix`).
+  `compute_routes/2` (`computeRoutes`) and `compute_route_matrix/2` (`computeRouteMatrix`), and
+  `compute_routes_batch/2` for many `computeRoutes` requests at once.
 
   The Routes API replaces the legacy Directions and Distance Matrix APIs, and new Google Cloud
   projects must use it. Enable "Routes API" for the project of your API key.
@@ -22,7 +23,8 @@ defmodule ExMaps.Routes do
 
   Each call sends one request from one supervised process and waits for it at most `:timeout`
   milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
-  Nothing is cached and nothing is retried.
+  `compute_routes_batch/2` runs its requests in up to `:max_concurrency` such processes, each
+  bounded by `:timeout`. Nothing is cached and nothing is retried.
 
   ## Results
 
@@ -39,7 +41,7 @@ defmodule ExMaps.Routes do
   | `reason` | When | Request sent | Retry? |
   |---|---|---|---|
   | `:invalid_input` | the request or an option is invalid | no | no |
-  | `:invalid_config` | `config :ex_maps, :api_key` is not a string or a charlist, or `config :ex_maps, :timeout` is not a positive integer | no | no |
+  | `:invalid_config` | `config :ex_maps, :api_key` is not a string or a charlist, or `config :ex_maps, :timeout` (or `:max_concurrency` for `compute_routes_batch/2`) is not a positive integer | no | no |
   | `:missing_api_key` | no API key is configured | no | no |
   | `:bad_request` | HTTP 400, for example an invalid argument or an invalid API key | yes | no |
   | `:unauthenticated` | HTTP 401 | yes | no |
@@ -148,6 +150,11 @@ defmodule ExMaps.Routes do
           | {:compute_alternative_routes, boolean()}
 
   @typedoc """
+  A `compute_routes_batch/2` option.
+  """
+  @type batch_option :: routes_option() | {:max_concurrency, pos_integer()}
+
+  @typedoc """
   One decoded `computeRouteMatrix` element.
   """
   @type element :: map()
@@ -222,6 +229,62 @@ defmodule ExMaps.Routes do
   end
 
   @doc """
+  Computes a route for every request in `requests`, one `computeRoutes` request each.
+
+  Every request and every option is the same as for `compute_routes/2`, plus:
+
+    * `:max_concurrency` - a positive integer, the maximum number of requests in flight for
+      this call; defaults to `config :ex_maps, :max_concurrency` or `10`
+
+  `:timeout` bounds each request on its own, not the whole call. Across all callers the
+  requests in flight are also bounded by the Routes API connection pool
+  (`config :ex_maps, :max_connections`).
+
+  Returns one `{:ok, map}` or `{:error, %ExMaps.Error{}}` per request, in input order, as
+  `compute_routes/2` would. A failed request affects only its own element. When the caller
+  exits, the requests still running are stopped and the rest are not sent.
+
+  An invalid `:timeout` or `:max_concurrency` option, or options that are not a keyword list,
+  return the same error for every request and nothing is sent. Otherwise an invalid request
+  returns its own error; when `config :ex_maps, :timeout` or `:max_concurrency` is invalid,
+  every valid request returns the `:invalid_config` error and nothing is sent.
+
+  `requests` must be a list; any other term raises `FunctionClauseError`.
+
+  ## Examples
+
+      iex> ExMaps.Routes.compute_routes_batch([%{origin: "A", destination: "B"}], timeout: 0)
+      [{:error, %ExMaps.Error{reason: :invalid_input, details: {:invalid_option, :timeout}, message: "invalid value for option :timeout"}}]
+
+  Requests to Google:
+
+      ExMaps.Routes.compute_routes_batch(
+        [%{origin: "Warszawa", destination: "Kraków"}, %{origin: "Łódź", destination: "Gdańsk"}],
+        travel_mode: :drive,
+        max_concurrency: 2
+      )
+      #=> [{:ok, %{"routes" => [%{"duration" => "10800s", ...}]}}, {:ok, %{"routes" => [...]}}]
+
+  """
+  @spec compute_routes_batch([routes_request()], [batch_option()]) ::
+          [{:ok, map()} | {:error, Error.t()}]
+  def compute_routes_batch(requests, opts \\ [])
+
+  def compute_routes_batch([], _opts), do: []
+
+  def compute_routes_batch(requests, opts) when is_list(requests) do
+    case Execution.split(opts, [:timeout, :max_concurrency]) do
+      {:ok, execution_options, builder_opts} ->
+        requests
+        |> Enum.map(&Request.compute_routes(&1, builder_opts))
+        |> run_batch(execution_options)
+
+      {:error, _error} = error ->
+        Enum.map(requests, fn _request -> error end)
+    end
+  end
+
+  @doc """
   Computes the routes between every origin and every destination with one request.
 
   The request is `%{origins: [waypoint, ...], destinations: [waypoint, ...]}`. The options are
@@ -278,14 +341,32 @@ defmodule ExMaps.Routes do
   end
 
   # The item is an atom so a crash report never prints the request; it lives in the closure.
-  defp run(%{path: path, body: body, field_mask: field_mask}, timeout, classify) do
-    hd(
+  defp run(built, timeout, classify),
+    do: hd(Execution.run([:request], fn :request -> post(built, classify) end, 1, timeout))
+
+  defp run_batch(built, %{timeout: timeout_option, max_concurrency: max_concurrency_option}) do
+    with {:ok, timeout} <- Execution.resolve(:timeout, timeout_option),
+         {:ok, max_concurrency} <- Execution.resolve(:max_concurrency, max_concurrency_option) do
+      built_by_index = List.to_tuple(built)
+
+      # Items are indices so a crash report never prints a request.
       Execution.run(
-        [:request],
-        fn :request -> classify.(HTTP.post_json(path, body, field_mask)) end,
-        1,
+        Enum.to_list(0..(tuple_size(built_by_index) - 1)),
+        &send_routes(elem(built_by_index, &1)),
+        max_concurrency,
         timeout
       )
-    )
+    else
+      config_error -> Enum.map(built, &builder_error(&1, config_error))
+    end
   end
+
+  defp send_routes({:ok, built}), do: post(built, &Response.routes/1)
+  defp send_routes(builder_error), do: builder_error
+
+  defp builder_error({:ok, _built}, config_error), do: config_error
+  defp builder_error(builder_error, _config_error), do: builder_error
+
+  defp post(%{path: path, body: body, field_mask: field_mask}, classify),
+    do: classify.(HTTP.post_json(path, body, field_mask))
 end
