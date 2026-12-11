@@ -90,7 +90,7 @@ defmodule ExMaps do
     * `:optimize_waypoints` - `true` optimizes the order of `:waypoints`.
     * `:alternatives` - `true` lets Google return more than one route.
     * `:avoid` - features to avoid.
-    * `:language`, `:region` - result language and region bias.
+    * `:language`, `:region` - result language and region bias, non-empty strings.
     * `:units` - unit system of the text fields.
     * `:arrival_time`, `:departure_time` - Unix seconds or a `DateTime`; departure also `:now`.
     * `:traffic_model` - driving with a departure time only.
@@ -155,8 +155,9 @@ defmodule ExMaps do
       outside -90..90 or a longitude outside -180..180.
     * `{:invalid_option, key}` - invalid value of a known option.
     * `:unsupported_output_format` - `output_format: :xml`.
-    * `{:invalid_config, key}` - invalid `config :ex_maps, :cache`.
-    * `:missing_api_key` - `config :ex_maps, :api_key` is `nil` or `""`.
+    * `{:invalid_config, key}` - invalid `config :ex_maps, :cache`, or an `:api_key` that is
+      neither a string nor a charlist.
+    * `:missing_api_key` - `config :ex_maps, :api_key` is `nil`, `""` or `~c""`.
     * `{http_error, body}` - Google answered with an error HTTP status; `body` is the raw body.
     * `%Jason.DecodeError{}` - a 200 response whose body is not JSON.
     * `:timeout` - the item took longer than `:timeout`, or the HTTP response timed out.
@@ -171,7 +172,7 @@ defmodule ExMaps do
             | :invalid_coordinates}
            | {:invalid_option, atom()}
            | :unsupported_output_format
-           | {:invalid_config, :cache | {:cache, :enabled | :ttl}}
+           | {:invalid_config, :cache | {:cache, :enabled | :ttl} | :api_key}
            | :missing_api_key
            | Jason.DecodeError.t()
            | :timeout

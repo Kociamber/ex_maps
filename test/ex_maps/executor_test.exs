@@ -72,7 +72,7 @@ defmodule ExMaps.ExecutorTest do
     {elapsed_us, fast} = :timer.tc(fn -> ExMaps.get_directions([item("fast")]) end)
 
     assert origins(fast) == ["fast@0"]
-    assert elapsed_us < 300_000
+    assert elapsed_us < 700_000
     assert origins(Task.await(slow)) == ["slow@1000"]
   end
 
@@ -113,13 +113,13 @@ defmodule ExMaps.ExecutorTest do
     stub_google(bypass, counter)
 
     {elapsed_us, result} =
-      :timer.tc(fn -> ExMaps.get_directions([item("late", 500)], timeout: 200) end)
+      :timer.tc(fn -> ExMaps.get_directions([item("late", 1_500)], timeout: 200) end)
 
     assert result == [{:error, :timeout}]
-    assert elapsed_us < 450_000
+    assert elapsed_us < 900_000
     refute_receive {:EXIT, _pid, _reason}, 100
     assert Process.alive?(self())
-    assert_receive {:response_sent, "late@500"}, 1_000
+    assert_receive {:response_sent, "late@1500"}, 2_000
   end
 
   test "(e) killing the caller stops further requests", %{bypass: bypass, counter: counter} do

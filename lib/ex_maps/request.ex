@@ -146,8 +146,9 @@ defmodule ExMaps.Request do
       else: :error
   end
 
-  defp option_value(key, value, _options) when key in [:language, :region] and is_binary(value),
-    do: {:ok, value}
+  defp option_value(key, value, _options)
+       when key in [:language, :region] and is_binary(value) and value != "",
+       do: {:ok, value}
 
   defp option_value(key, value, _options)
        when key in [:arrival_time, :departure_time] and is_integer(value) and value >= 0,

@@ -48,7 +48,7 @@ import Config
 config :ex_maps, api_key: System.get_env("MAPS_API_KEY")
 ```
 
-The key is read on every call. When it is `nil` or `""`, every item returns `{:error, :missing_api_key}` and no request is sent. The key never appears in results, logs or exit reasons.
+The key is read on every call and may be a string or a charlist. When it is `nil`, `""` or `~c""`, every item returns `{:error, :missing_api_key}`; any other non-string, non-charlist value returns `{:error, {:invalid_config, :api_key}}`. In both cases no request is sent. The key never appears in results, logs or exit reasons.
 
 No other configuration is needed; in particular, no Nebulex config. All other keys are optional:
 
@@ -72,7 +72,7 @@ Responses are not cached by default. To cache successful responses (`"status" =>
 config :ex_maps, :cache, enabled: true, ttl: :timer.minutes(10)
 ```
 
-Errors and responses with any other `"status"` are never cached. Option order, `:timeout`, `:max_concurrency`, `:ttl` and unknown option keys do not create separate entries. The cache keeps at most 10,000 entries by default; see `ExMaps.Cache` to tune it.
+Errors and responses with any other `"status"` are never cached. A `departure_time: :now` result is cached for the whole TTL, so its traffic data goes stale; pass a short `ttl:` with such calls. Option order, `:timeout`, `:max_concurrency`, `:ttl` and unknown option keys do not create separate entries. The cache keeps at most 10,000 entries by default; see `ExMaps.Cache` to tune it.
 
 > #### Google caching terms {: .info}
 >
@@ -118,8 +118,8 @@ Options sent to Google, for both functions (see the [Directions](https://develop
 | `:optimize_waypoints` | boolean | `optimize:true` prefix of `waypoints` |
 | `:alternatives` | boolean | `alternatives=true`; `false` is not sent |
 | `:avoid` | list of `:tolls`, `:highways`, `:ferries`, `:indoor` | `avoid`, joined with `\|`; `[]` is not sent |
-| `:language` | string | `language` |
-| `:region` | string | `region` |
+| `:language` | non-empty string | `language` |
+| `:region` | non-empty string | `region` |
 | `:units` | `:metric`, `:imperial` | `units` |
 | `:arrival_time` | Unix seconds (non-negative integer) or `DateTime` | `arrival_time` |
 | `:departure_time` | Unix seconds, `DateTime` or `:now` | `departure_time` |
@@ -151,6 +151,7 @@ Each failed item returns one of these terms in place of the map:
 | `{:error, {:invalid_option, key}}` | an invalid option value (for `:max_concurrency` and `:timeout`, every item) | no |
 | `{:error, :unsupported_output_format}` | `output_format: :xml` | no |
 | `{:error, {:invalid_config, :cache}}`, `{:error, {:invalid_config, {:cache, key}}}` | invalid `config :ex_maps, :cache` | no |
+| `{:error, {:invalid_config, :api_key}}` | the API key is neither a string nor a charlist | no |
 | `{:error, :missing_api_key}` | no API key configured | no |
 | `{:error, :bad_request, body}` | HTTP 400 | yes |
 | `{:error, :api_key_invalid, body}` | HTTP 401 | yes |
@@ -161,6 +162,7 @@ Each failed item returns one of these terms in place of the map:
 | `{:error, {:unexpected_status, status}, body}` | any other non-200 status, including 3xx | yes |
 | `{:error, %Jason.DecodeError{}}` | HTTP 200 with a body that is not JSON | yes |
 | `{:error, :timeout}` | the item took longer than `:timeout`, or Google did not answer within `:recv_timeout` | yes |
+| `{:error, :checkout_timeout}` | every `:max_connections` pool connection stayed busy for `:connect_timeout` | no |
 | `{:error, :worker_crashed}` | the item crashed | maybe |
 | `{:error, reason}` | any other transport error, for example `:econnrefused` or `:nxdomain` | attempted |
 
@@ -170,7 +172,7 @@ Each failed item returns one of these terms in place of the map:
 
 ExMaps does not check Google's request limits locally; Google rejects requests that exceed them. For the Legacy APIs these include at most 25 waypoints per Directions request, at most 25 origins or 25 destinations and 100 elements per Distance Matrix request, and URLs of at most 16,384 characters. See [Directions](https://developers.google.com/maps/documentation/directions/get-directions) and [Distance Matrix usage and billing](https://developers.google.com/maps/documentation/distance-matrix/usage-and-billing).
 
-Large lists are requested `:max_concurrency` items at a time (default `10`); keep it at or below `:max_connections` (default `50`), which is shared by all calls.
+Large lists are requested `:max_concurrency` items at a time (default `10`); keep it at or below `:max_connections` (default `50`). `:max_concurrency` limits one call, while the pool is shared by all calls in the application, so concurrent calls together can exhaust it and get `{:error, :checkout_timeout}`.
 
 ## License
 

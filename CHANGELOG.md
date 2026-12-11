@@ -13,7 +13,9 @@ existing projects; Routes API support is planned for 1.3.0. Several fixes change
   characters reach Google unchanged; integer coordinates work
 - `alternatives: true`, waypoint optimization (`{:optimize, true}` in `waypoints` or the new
   `optimize_waypoints: true`), `departure_time: :now` and `DateTime` times are now sent
-- A missing (`nil` or `""`) API key returns `{:error, :missing_api_key}` without sending a request
+- A missing (`nil`, `""` or `~c""`) API key returns `{:error, :missing_api_key}` and a key that
+  is neither a string nor a charlist returns `{:error, {:invalid_config, :api_key}}`, without
+  sending a request
 - The API key no longer appears in logs, exit reasons or returned terms
 - Errors and bodies whose `"status"` is not `"OK"` are never cached, so a transient failure or a
   denied key no longer sticks until restart
@@ -46,6 +48,8 @@ existing projects; Routes API support is planned for 1.3.0. Several fixes change
 - Invalid values of known options return `{:error, {:invalid_option, key}}` and out-of-range
   coordinates `{:error, {:invalid_request, :invalid_coordinates}}`, with no request; unknown
   option keys are still ignored
+- `language: ""` and `region: ""` return `{:error, {:invalid_option, key}}` instead of sending
+  an empty parameter
 - `output_format: :xml` returns `{:error, :unsupported_output_format}` with no request
 - `protocol: :http` is ignored and HTTPS is always used
 - HTTP 403, 429 and other unmatched statuses (including 3xx) no longer crash the caller; they
@@ -59,8 +63,10 @@ existing projects; Routes API support is planned for 1.3.0. Several fixes change
   and values other than positive integers return `{:error, {:invalid_option, key}}` for every
   item with no request
 - Requests use a dedicated, supervised hackney pool `:ex_maps`
-  (`config :ex_maps, :max_connections`, default 50), a 10 s response timeout (`:recv_timeout`)
-  and a 5 s connect timeout (`:connect_timeout`)
+  (`config :ex_maps, :max_connections`, default 50, idle connections closed after 15 s), a 10 s
+  response timeout (`:recv_timeout`) and a 5 s connect timeout (`:connect_timeout`); when every
+  pool connection stays busy for `:connect_timeout`, the item returns
+  `{:error, :checkout_timeout}`
 - Floats are sent in fixed-point notation with at most 7 decimals
 - `ExMaps.Api.send_and_parse_request/2` returns `{:error, reason}` for invalid input instead of
   raising; `ExMaps.RequestString.build/2` returns the encoded URL and raises `ArgumentError` on

@@ -3,7 +3,7 @@ defmodule ExMaps.ApiTest do
 
   import ExUnit.CaptureLog, only: [with_log: 1]
 
-  alias ExMaps.{Api, FakeGoogle, HTTP}
+  alias ExMaps.{Api, FakeGoogle, HTTP, Worker}
   alias Plug.Conn
 
   @key "TEST_SECRET_KEY"
@@ -132,11 +132,17 @@ defmodule ExMaps.ApiTest do
     assert_receive :slow_response_sent, 1_000
   end
 
-  for key <- [nil, ""] do
-    test "api_key #{inspect(key)} returns {:error, :missing_api_key} without a request", %{
+  for {key, reason} <- [
+        {nil, :missing_api_key},
+        {"", :missing_api_key},
+        {~c"", :missing_api_key},
+        {{@key}, {:invalid_config, :api_key}},
+        {%{key: @key}, {:invalid_config, :api_key}}
+      ] do
+    test "api_key #{inspect(key)} returns #{inspect({:error, reason})} without a request", %{
       bypass: bypass
     } do
-      put_env(:api_key, unquote(key))
+      put_env(:api_key, unquote(Macro.escape(key)))
       test_pid = self()
 
       Bypass.stub(bypass, "GET", "/maps/api/directions/json", fn conn ->
@@ -144,9 +150,18 @@ defmodule ExMaps.ApiTest do
         FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
       end)
 
-      assert get_directions() == [{:error, :missing_api_key}]
+      assert get_directions() == [{:error, unquote(Macro.escape(reason))}]
       refute_received :called
     end
+  end
+
+  test "a charlist api_key is sent as the key parameter", %{bypass: bypass} do
+    put_env(:api_key, String.to_charlist(@key))
+    FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
+
+    assert get_directions() == [%{"status" => "OK"}]
+    assert_received {:fake_google_request, conn}
+    assert conn.query_string == "origin=A&destination=B&key=#{@key}"
   end
 
   test "HTTP.get/2 appends the key and returns only the status and body", %{bypass: bypass} do
@@ -171,11 +186,70 @@ defmodule ExMaps.ApiTest do
              {:error, :unsupported_output_format}
   end
 
-  test "the :ex_maps hackney pool is supervised with 50 connections" do
+  test "Worker.get_results/2 infers the service from the coordinate keys", %{bypass: bypass} do
+    test_pid = self()
+
+    for path <- ["/maps/api/directions/json", "/maps/api/distancematrix/json"] do
+      Bypass.expect_once(bypass, "GET", path, fn conn ->
+        send(test_pid, {:requested, conn.request_path})
+        FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
+      end)
+    end
+
+    assert without_secret_leak(fn -> Worker.get_results(@directions, []) end) ==
+             %{"status" => "OK"}
+
+    assert_received {:requested, "/maps/api/directions/json"}
+
+    assert without_secret_leak(fn ->
+             Worker.get_results(%{origins: ["A"], destinations: ["B"]}, [])
+           end) == %{"status" => "OK"}
+
+    assert_received {:requested, "/maps/api/distancematrix/json"}
+
+    assert Worker.get_results(%{from: "A"}, []) ==
+             {:error, {:invalid_request, :expected_origin_and_destination}}
+  end
+
+  test "more requests in flight than the pool allows wait :connect_timeout, then fail", %{
+    bypass: bypass
+  } do
+    put_env(:connect_timeout, 200)
+    previous_max_connections = :hackney_pool.max_connections(:ex_maps)
+    :hackney_pool.set_max_connections(:ex_maps, 1)
+    on_exit(fn -> :hackney_pool.set_max_connections(:ex_maps, previous_max_connections) end)
+    assert :hackney_pool.max_connections(:ex_maps) == 1
+
+    Bypass.stub(bypass, "GET", "/maps/api/directions/json", fn conn ->
+      Process.sleep(1_000)
+      FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
+    end)
+
+    results =
+      without_secret_leak(fn ->
+        ExMaps.get_directions([@directions, @directions], max_concurrency: 2)
+      end)
+
+    assert Enum.sort(results) == Enum.sort([%{"status" => "OK"}, {:error, :checkout_timeout}])
+  end
+
+  test "the :ex_maps hackney pool is supervised with 50 connections and a 15 s idle timeout" do
     assert {:ex_maps, pid, :worker, [:hackney_pool]} =
              List.keyfind(Supervisor.which_children(ExMaps.Supervisor), :ex_maps, 0)
 
     assert is_pid(pid)
     assert :hackney_pool.max_connections(:ex_maps) == 50
+    assert :hackney_pool.timeout(:ex_maps) == 15_000
+  end
+
+  test "config :ex_maps, :max_connections sizes the pool" do
+    put_env(:max_connections, 7)
+    pool = :ex_maps_pool_options_test
+    :ok = :hackney_pool.start_pool(pool, ExMaps.Application.pool_options())
+    on_exit(fn -> :hackney_pool.stop_pool(pool) end)
+
+    assert ExMaps.Application.pool_options() == [max_connections: 7, timeout: 15_000]
+    assert :hackney_pool.max_connections(pool) == 7
+    assert :hackney_pool.timeout(pool) == 15_000
   end
 end
