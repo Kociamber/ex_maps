@@ -3,7 +3,7 @@ defmodule ExMaps.ApiTest do
 
   import ExUnit.CaptureLog, only: [with_log: 1]
 
-  alias ExMaps.{Api, FakeGoogle, HTTP, Worker}
+  alias ExMaps.{Api, FakeGoogle, FinchHelpers, HTTP, Worker}
   alias Plug.Conn
 
   @key "TEST_SECRET_KEY"
@@ -211,14 +211,69 @@ defmodule ExMaps.ApiTest do
              {:error, {:invalid_request, :expected_origin_and_destination}}
   end
 
+  defp requests(counter, path), do: Agent.get(counter, &Map.get(&1, path, 0))
+
+  defp stub_counted(bypass, counter, method, path, respond) do
+    test_pid = self()
+
+    Bypass.stub(bypass, method, path, fn conn ->
+      Agent.update(counter, &Map.update(&1, path, 1, fn count -> count + 1 end))
+      send(test_pid, {:accept_encoding, Conn.get_req_header(conn, "accept-encoding")})
+      respond.(conn)
+    end)
+  end
+
+  defp put_req_default_options(options) do
+    previous = Application.fetch_env(:req, :default_options)
+    Application.put_env(:req, :default_options, options)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, previous_value} -> Application.put_env(:req, :default_options, previous_value)
+        :error -> Application.delete_env(:req, :default_options)
+      end
+    end)
+  end
+
+  test "the ExMaps.Finch pool is supervised" do
+    assert {ExMaps.Finch, pid, _type, _modules} =
+             List.keyfind(Supervisor.which_children(ExMaps.Supervisor), ExMaps.Finch, 0)
+
+    assert is_pid(pid)
+  end
+
+  test "the Finch pool defaults to 50 connections, a 15 s idle time and a 5 s connect timeout" do
+    assert ExMaps.Application.finch_options() == [
+             name: ExMaps.Finch,
+             pools: %{
+               default: [
+                 size: 50,
+                 count: 1,
+                 conn_max_idle_time: 15_000,
+                 conn_opts: [transport_opts: [timeout: 5_000]]
+               ]
+             }
+           ]
+  end
+
+  test "config :max_connections and :connect_timeout configure the Finch pool" do
+    put_env(:max_connections, 7)
+    put_env(:connect_timeout, 1_234)
+
+    assert [name: ExMaps.Finch, pools: %{default: pool}] = ExMaps.Application.finch_options()
+    assert pool[:size] == 7
+    assert pool[:conn_opts] == [transport_opts: [timeout: 1_234]]
+
+    start_supervised!(
+      {Finch, Keyword.put(ExMaps.Application.finch_options(), :name, :ex_maps_finch_options_test)}
+    )
+  end
+
   test "more requests in flight than the pool allows wait :connect_timeout, then fail", %{
     bypass: bypass
   } do
+    FinchHelpers.restart_finch(max_connections: 1)
     put_env(:connect_timeout, 200)
-    previous_max_connections = :hackney_pool.max_connections(:ex_maps)
-    :hackney_pool.set_max_connections(:ex_maps, 1)
-    on_exit(fn -> :hackney_pool.set_max_connections(:ex_maps, previous_max_connections) end)
-    assert :hackney_pool.max_connections(:ex_maps) == 1
 
     Bypass.stub(bypass, "GET", "/maps/api/directions/json", fn conn ->
       Process.sleep(1_000)
@@ -233,23 +288,75 @@ defmodule ExMaps.ApiTest do
     assert Enum.sort(results) == Enum.sort([%{"status" => "OK"}, {:error, :checkout_timeout}])
   end
 
-  test "the :ex_maps hackney pool is supervised with 50 connections and a 15 s idle timeout" do
-    assert {:ex_maps, pid, :worker, [:hackney_pool]} =
-             List.keyfind(Supervisor.which_children(ExMaps.Supervisor), :ex_maps, 0)
+  for status <- [503, 429] do
+    test "HTTP #{status} is not retried", %{bypass: bypass} do
+      counter = start_supervised!({Agent, fn -> %{} end})
 
-    assert is_pid(pid)
-    assert :hackney_pool.max_connections(:ex_maps) == 50
-    assert :hackney_pool.timeout(:ex_maps) == 15_000
+      stub_counted(bypass, counter, "GET", "/maps/api/directions/json", fn conn ->
+        FakeGoogle.json_response(conn, unquote(status), @error_body)
+      end)
+
+      assert [{:error, _reason, _body}] = get_directions()
+      assert requests(counter, "/maps/api/directions/json") == 1
+    end
   end
 
-  test "config :ex_maps, :max_connections sizes the pool" do
-    put_env(:max_connections, 7)
-    pool = :ex_maps_pool_options_test
-    :ok = :hackney_pool.start_pool(pool, ExMaps.Application.pool_options())
-    on_exit(fn -> :hackney_pool.stop_pool(pool) end)
+  test "config :req, :default_options does not change requests", %{bypass: bypass} do
+    put_req_default_options(
+      retry: :transient,
+      redirect: true,
+      decode_body: true,
+      http_errors: :raise,
+      compressed: true
+    )
 
-    assert ExMaps.Application.pool_options() == [max_connections: 7, timeout: 15_000]
-    assert :hackney_pool.max_connections(pool) == 7
-    assert :hackney_pool.timeout(pool) == 15_000
+    {:ok, bypass: routes} = FakeGoogle.setup_routes_bypass(%{})
+    counter = start_supervised!({Agent, fn -> %{} end})
+
+    stub_counted(bypass, counter, "GET", "/maps/api/directions/json", fn conn ->
+      FakeGoogle.json_response(conn, 503, @error_body)
+    end)
+
+    stub_counted(bypass, counter, "GET", "/maps/api/distancematrix/json", fn conn ->
+      conn
+      |> Conn.put_resp_header("location", "http://127.0.0.1:#{bypass.port}/elsewhere")
+      |> Conn.resp(302, "")
+    end)
+
+    stub_counted(bypass, counter, "GET", "/elsewhere", fn conn ->
+      FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
+    end)
+
+    stub_counted(routes, counter, "POST", "/directions/v2:computeRoutes", fn conn ->
+      FakeGoogle.json_response(conn, 403, %{
+        "error" => %{"code" => 403, "status" => "PERMISSION_DENIED", "message" => "denied"}
+      })
+    end)
+
+    assert get_directions() == [{:error, :server_error, Jason.encode!(@error_body)}]
+
+    assert without_secret_leak(fn ->
+             ExMaps.get_distance_matrix([%{origins: ["A"], destinations: ["B"]}])
+           end) == [{:error, {:unexpected_status, 302}, ""}]
+
+    assert {:error, %ExMaps.Error{reason: :permission_denied, http_status: 403}} =
+             without_secret_leak(fn ->
+               ExMaps.Routes.compute_routes(%{origin: "A", destination: "B"}, [])
+             end)
+
+    assert requests(counter, "/maps/api/directions/json") == 1
+    assert requests(counter, "/maps/api/distancematrix/json") == 1
+    assert requests(counter, "/elsewhere") == 0
+    assert requests(counter, "/directions/v2:computeRoutes") == 1
+
+    for _request <- 1..3, do: assert_received({:accept_encoding, []})
+  end
+
+  test "requests do not ask for a compressed response", %{bypass: bypass} do
+    FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
+
+    assert get_directions() == [%{"status" => "OK"}]
+    assert_received {:fake_google_request, conn}
+    assert Conn.get_req_header(conn, "accept-encoding") == []
   end
 end

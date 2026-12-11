@@ -45,12 +45,13 @@ defmodule ExMaps.MixProject do
   defp deps do
     [
       {:bypass, "~> 2.1", only: :test},
+      {:castore, "~> 1.0"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
-      {:httpoison, "~> 2.0"},
       {:jason, "~> 1.4"},
-      {:nebulex, "~> 2.6"}
+      {:nebulex, "~> 2.6"},
+      {:req, "~> 0.7.5"}
     ]
   end
 end

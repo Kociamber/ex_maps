@@ -200,7 +200,8 @@ defmodule ExMaps.ExecutorTest do
     child_ids =
       for {id, _pid, _type, _modules} <- Supervisor.which_children(ExMaps.Supervisor), do: id
 
-    assert MapSet.new(child_ids) == MapSet.new([ExMaps.TaskSupervisor, :ex_maps, ExMaps.Cache])
+    assert MapSet.new(child_ids) ==
+             MapSet.new([ExMaps.TaskSupervisor, ExMaps.Finch, ExMaps.Cache])
 
     directions = [item("shim")]
     matrix = [%{origins: ["shim-matrix@0"], destinations: ["B"]}]

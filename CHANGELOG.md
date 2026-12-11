@@ -15,6 +15,16 @@
 - `config :ex_maps, :routes_base_url` (testing or proxy aid; default
   `https://routes.googleapis.com`)
 
+### Changed
+
+- HTTP client is Req (Finch, Mint) instead of HTTPoison/hackney; ExMaps never retries, follows
+  no redirects and decodes response bodies itself, whatever `config :req, :default_options` says
+- `config :ex_maps, :max_connections` sizes one Finch pool per Google host (legacy and Routes
+  each), not one shared pool; an invalid value stops `:ex_maps` from starting
+- The connect part of `:connect_timeout` is read when `:ex_maps` starts; pool checkout still
+  waits `:connect_timeout` per call
+- TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)
+
 ### Development
 
 - Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response

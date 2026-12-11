@@ -3,7 +3,7 @@ defmodule ExMaps.RoutesTest do
 
   import ExUnit.CaptureLog, only: [capture_log: 1, with_log: 1]
 
-  alias ExMaps.{Error, FakeGoogle, HTTP, Routes}
+  alias ExMaps.{Error, FakeGoogle, FinchHelpers, HTTP, Routes}
   alias ExMaps.Routes.Request
   alias Plug.Conn
 
@@ -574,42 +574,50 @@ defmodule ExMaps.RoutesTest do
     assert Process.alive?(self())
   end
 
-  test "E. Routes shares the :ex_maps pool with the legacy client", %{bypass: bypass} do
-    assert [_pool] =
-             for(
-               {:ex_maps, _pid, :worker, [:hackney_pool]} = child <-
-                 Supervisor.which_children(ExMaps.Supervisor),
-               do: child
-             )
-
-    {:ok, bypass: legacy} = FakeGoogle.setup_bypass(%{})
+  test "E. a Routes call waits :connect_timeout for a free pool connection, then fails", %{
+    bypass: bypass
+  } do
+    FinchHelpers.restart_finch(max_connections: 1)
     put_env(:connect_timeout, 200)
-    previous_max_connections = :hackney_pool.max_connections(:ex_maps)
-    :hackney_pool.set_max_connections(:ex_maps, 1)
-    on_exit(fn -> :hackney_pool.set_max_connections(:ex_maps, previous_max_connections) end)
-    test_pid = self()
 
-    Bypass.expect_once(legacy, "GET", "/maps/api/directions/json", fn conn ->
-      send(test_pid, {:legacy_request_started, self()})
+    Bypass.stub(bypass, "POST", @routes_path, fn conn ->
       Process.sleep(1_000)
-      FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
+      FakeGoogle.json_response(conn, 200, %{})
     end)
 
-    stub_no_request(bypass)
-    legacy_call = Task.async(fn -> ExMaps.get_directions([%{origin: "A", destination: "B"}]) end)
-    assert_receive {:legacy_request_started, legacy_handler}, 1_000
+    results =
+      without_secret_leak(fn ->
+        [
+          Task.async(fn -> Routes.compute_routes(@r, []) end),
+          Task.async(fn -> Routes.compute_routes(@r, []) end)
+        ]
+        |> Task.await_many(3_000)
+      end)
 
-    assert routes([]) ==
-             {:error,
-              %Error{
-                reason: :transport,
-                details: {:transport, :checkout_timeout},
-                message: "transport error: :checkout_timeout"
-              }}
+    assert Enum.sort(results) ==
+             Enum.sort([
+               {:ok, %{}},
+               {:error,
+                %Error{
+                  reason: :transport,
+                  details: {:transport, :checkout_timeout},
+                  message: "transport error: :checkout_timeout"
+                }}
+             ])
+  end
 
-    assert Task.await(legacy_call, 2_000) == [%{"status" => "OK"}]
-    ref = Process.monitor(legacy_handler)
-    assert_receive {:DOWN, ^ref, :process, ^legacy_handler, _reason}, 1_000
-    refute_received :called
+  test "F. an HTTP 503 is not retried", %{bypass: bypass} do
+    counter = start_supervised!({Agent, fn -> 0 end})
+
+    Bypass.stub(bypass, "POST", @routes_path, fn conn ->
+      Agent.update(counter, &(&1 + 1))
+
+      FakeGoogle.json_response(conn, 503, %{
+        "error" => %{"code" => 503, "status" => "UNAVAILABLE"}
+      })
+    end)
+
+    assert {:error, %Error{reason: :server_error, http_status: 503}} = routes([])
+    assert Agent.get(counter, & &1) == 1
   end
 end

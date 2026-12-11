@@ -14,8 +14,9 @@ defmodule ExMaps.Routes do
       header and never in the URL
     * `:routes_base_url` - replaces `https://routes.googleapis.com`; a testing or proxy aid,
       without a trailing slash
-    * `:timeout`, `:recv_timeout`, `:connect_timeout` and the `:max_connections` connection
-      pool are shared with the legacy functions
+    * `:timeout`, `:recv_timeout` and `:connect_timeout` are shared with the legacy functions;
+      `:max_connections` sizes one Finch connection pool per Google host, so the Routes API and
+      the legacy APIs each get up to `:max_connections` connections
 
   ## Execution
 

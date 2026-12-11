@@ -32,7 +32,9 @@ defmodule ExMaps.Error do
     * `:unexpected_status` - Google answered any other status that is not 200, including 3xx,
       or reported an error without an HTTP code inside a 200 response
     * `:invalid_response` - an HTTP 200 response whose body is not JSON or has the wrong shape
-    * `:transport` - the connection failed, or Google did not answer within `:recv_timeout`
+    * `:transport` - the connection failed, the Finch pool of the Google host (`:max_connections`
+      per host) had no free connection within `:connect_timeout`, or Google did not answer within
+      `:recv_timeout`
     * `:timeout` - the call did not finish within the ExMaps `:timeout`
     * `:worker_crashed` - the process running the request crashed
   """
@@ -71,7 +73,8 @@ defmodule ExMaps.Error do
 
     * `{:invalid_config, key}` - `config :ex_maps, key` is invalid (`:invalid_config`)
     * `{:transport, reason}` - the transport error, for example `:econnrefused`, `:timeout` or
-      `:checkout_timeout` (`:transport`)
+      `:checkout_timeout` (no free connection in the host's pool of `:max_connections`)
+      (`:transport`)
     * `:invalid_json` - the HTTP 200 body is not JSON (`:invalid_response`)
     * `:unexpected_body` - the HTTP 200 body is JSON of the wrong shape (`:invalid_response`)
     * a list of maps - `error.details` from Google's error body as returned, `[]` when absent;

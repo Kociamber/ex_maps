@@ -4,12 +4,13 @@ defmodule ExMaps.Application do
   alias ExMaps.Cache
 
   @default_max_connections 50
+  @default_connect_timeout 5_000
   @pool_idle_timeout 15_000
 
   def start(_type, _args) do
     children = [
       {Task.Supervisor, name: ExMaps.TaskSupervisor},
-      :hackney_pool.child_spec(:ex_maps, pool_options()),
+      {Finch, finch_options()},
       Cache
     ]
 
@@ -17,11 +18,22 @@ defmodule ExMaps.Application do
   end
 
   @doc false
-  @spec pool_options() :: [max_connections: term(), timeout: pos_integer()]
-  def pool_options do
+  @spec finch_options() :: [name: ExMaps.Finch, pools: %{default: keyword()}]
+  def finch_options do
     [
-      max_connections: Application.get_env(:ex_maps, :max_connections, @default_max_connections),
-      timeout: @pool_idle_timeout
+      name: ExMaps.Finch,
+      pools: %{
+        default: [
+          size: Application.get_env(:ex_maps, :max_connections, @default_max_connections),
+          count: 1,
+          conn_max_idle_time: @pool_idle_timeout,
+          conn_opts: [
+            transport_opts: [
+              timeout: Application.get_env(:ex_maps, :connect_timeout, @default_connect_timeout)
+            ]
+          ]
+        ]
+      }
     ]
   end
 end
