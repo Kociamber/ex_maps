@@ -24,6 +24,8 @@
 - The connect part of `:connect_timeout` is read when `:ex_maps` starts; pool checkout still
   waits `:connect_timeout` per call
 - TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)
+- Legacy functions reject unknown option keys for every item, with no request (they were
+  ignored); `:protocol` and `:output_format` are still accepted
 
 ### Removed
 

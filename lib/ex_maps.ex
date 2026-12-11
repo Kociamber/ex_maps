@@ -97,7 +97,9 @@ defmodule ExMaps do
     * `:protocol` - ignored.
 
   An invalid value returns `{:error, {:invalid_option, key}}` for the item (for every item when
-  the key is `:max_concurrency` or `:timeout`) and no request is sent. Unknown keys are ignored.
+  the key is `:max_concurrency` or `:timeout`) and no request is sent. Any other key is rejected:
+  every item with a valid shape returns `{:error, {:unknown_option, key}}` (options that are not a
+  keyword list: `{:error, {:invalid_request, :expected_keyword_options}}`) and no request is sent.
   """
   @type option ::
           {:mode, mode()}
@@ -139,8 +141,9 @@ defmodule ExMaps do
   @typedoc """
   Why a request item has no result. No request is sent for the input and configuration errors.
 
-    * `{:invalid_request, reason}` - the item does not match the function or has a latitude
-      outside -90..90 or a longitude outside -180..180.
+    * `{:invalid_request, reason}` - the item does not match the function, has a latitude
+      outside -90..90 or a longitude outside -180..180, or the options are not a keyword list.
+    * `{:unknown_option, key}` - the options contain an unsupported key.
     * `{:invalid_option, key}` - invalid value of a known option.
     * `:unsupported_output_format` - `output_format: :xml`.
     * `{:invalid_config, :api_key}` - an `:api_key` that is neither a string nor a charlist.
@@ -156,7 +159,9 @@ defmodule ExMaps do
            {:invalid_request,
             :expected_origin_and_destination
             | :expected_origins_and_destinations
-            | :invalid_coordinates}
+            | :invalid_coordinates
+            | :expected_keyword_options}
+           | {:unknown_option, atom()}
            | {:invalid_option, atom()}
            | :unsupported_output_format
            | {:invalid_config, :api_key}

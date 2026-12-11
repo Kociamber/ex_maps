@@ -66,4 +66,28 @@ defmodule ExMaps.RequestWireTest do
     assert_received {:fake_google_request, _conn}
     refute_received {:fake_google_request, _conn}
   end
+
+  test "unknown options become error elements without a request", %{bypass: bypass} do
+    test_pid = self()
+
+    Bypass.stub(bypass, "GET", "/maps/api/directions/json", fn conn ->
+      send(test_pid, :called)
+      FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
+    end)
+
+    item = %{origin: "A", destination: "B"}
+
+    assert ExMaps.get_directions([item, item], ttl: 1) == [
+             {:error, {:unknown_option, :ttl}},
+             {:error, {:unknown_option, :ttl}}
+           ]
+
+    refute_received :called
+  end
+
+  test "execution options are checked before unknown options" do
+    assert ExMaps.get_directions([%{origin: "A", destination: "B"}], timeout: 0, foo: 1) == [
+             {:error, {:invalid_option, :timeout}}
+           ]
+  end
 end

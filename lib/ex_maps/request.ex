@@ -8,7 +8,9 @@ defmodule ExMaps.Request do
           {:invalid_request,
            :expected_origin_and_destination
            | :expected_origins_and_destinations
-           | :invalid_coordinates}
+           | :invalid_coordinates
+           | :expected_keyword_options}
+          | {:unknown_option, atom()}
           | {:invalid_option, atom()}
           | :unsupported_output_format
 
@@ -33,6 +35,8 @@ defmodule ExMaps.Request do
     :transit_routing_preference
   ]
 
+  @accepted_option_keys @option_keys ++ [:max_concurrency, :timeout, :output_format, :protocol]
+
   @enum_options %{
     mode: [:driving, :walking, :bicycling, :transit],
     units: [:metric, :imperial],
@@ -50,9 +54,11 @@ defmodule ExMaps.Request do
   `%{origins: [waypoint, ...], destinations: [waypoint, ...]}`. A waypoint is a string, a
   `{lat, lng}` pair of numbers or `%{place_id: id}`.
 
-  Invalid values of known options return `{:error, {:invalid_option, key}}`; unknown keys
-  and `:protocol` are ignored. `output_format: :xml` returns
-  `{:error, :unsupported_output_format}`.
+  After the item shape, `options` must be a keyword list
+  (`{:error, {:invalid_request, :expected_keyword_options}}`) whose keys are all supported: the
+  first other key returns `{:error, {:unknown_option, key}}`. `:protocol` is accepted and has no
+  effect. Invalid values of supported options return `{:error, {:invalid_option, key}}`;
+  `output_format: :xml` returns `{:error, :unsupported_output_format}`.
 
   Parameters are in a fixed order, never contain the API key and are not URL-encoded; the
   HTTP boundary adds the key and encodes them with `URI.encode_query(params, :rfc3986)`.
@@ -70,10 +76,12 @@ defmodule ExMaps.Request do
       {:error, {:invalid_request, :expected_origin_and_destination}}
 
   """
-  @spec build(service(), term(), keyword()) :: {:ok, t()} | {:error, error()}
+  @spec build(service(), term(), list()) :: {:ok, t()} | {:error, error()}
   def build(service, coordinates, options)
       when is_map_key(@paths, service) and is_list(options) do
     with {:ok, required} <- required_params(service, coordinates),
+         :ok <- validate_keyword(options),
+         :ok <- reject_unknown_keys(options),
          :ok <- validate_output_format(Keyword.get(options, :output_format)),
          {:ok, optional} <- collect(@option_keys, &option_param(&1, options)) do
       {:ok, %{path: Map.fetch!(@paths, service), params: required ++ optional}}
@@ -110,6 +118,22 @@ defmodule ExMaps.Request do
       :error -> {:error, {:invalid_request, shape_error}}
     end
   end
+
+  defp validate_keyword(options) do
+    if Keyword.keyword?(options),
+      do: :ok,
+      else: {:error, {:invalid_request, :expected_keyword_options}}
+  end
+
+  defp reject_unknown_keys(options) do
+    options
+    |> Keyword.keys()
+    |> Enum.reject(&(&1 in @accepted_option_keys))
+    |> unknown_keys()
+  end
+
+  defp unknown_keys([]), do: :ok
+  defp unknown_keys([key | _keys]), do: {:error, {:unknown_option, key}}
 
   defp validate_output_format(format) when format in [nil, :json], do: :ok
   defp validate_output_format(:xml), do: {:error, :unsupported_output_format}
