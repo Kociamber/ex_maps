@@ -25,6 +25,12 @@
   waits `:connect_timeout` per call
 - TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)
 
+### Removed
+
+- The response cache: `ExMaps.Cache`, the `nebulex` dependency, `config :ex_maps, :cache`, the
+  per-call `:ttl` option and the cache configuration errors; a leftover `:cache` or
+  `ExMaps.Cache` config is ignored with a warning at start
+
 ### Development
 
 - Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response

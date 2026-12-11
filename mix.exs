@@ -50,7 +50,6 @@ defmodule ExMaps.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
       {:jason, "~> 1.4"},
-      {:nebulex, "~> 2.6"},
       {:req, "~> 0.7.5"}
     ]
   end

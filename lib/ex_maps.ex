@@ -18,10 +18,6 @@ defmodule ExMaps do
 
       # config/runtime.exs
       config :ex_maps, api_key: System.get_env("MAPS_API_KEY")
-
-  The response cache is off by default. It is enabled with
-  `config :ex_maps, :cache, enabled: true, ttl: :timer.minutes(10)`; only results whose
-  `"status"` is `"OK"` are stored, for `ttl` milliseconds (default `600_000`).
   """
   alias ExMaps.{Executor, Worker}
 
@@ -50,11 +46,6 @@ defmodule ExMaps do
   A destination of a distance matrix request.
   """
   @type destinations :: waypoint()
-
-  @typedoc """
-  Lifetime of a cached result in milliseconds.
-  """
-  @type ttl :: pos_integer()
 
   @typedoc """
   Items of a directions request.
@@ -102,8 +93,6 @@ defmodule ExMaps do
       `config :ex_maps, :max_concurrency` or `10`.
     * `:timeout` - milliseconds one item may take before it returns `{:error, :timeout}`,
       default `config :ex_maps, :timeout` or `15_000`.
-    * `:ttl` - milliseconds a successful result stays cached, overriding the configured
-      `ttl`; honored only when the cache is enabled.
     * `:output_format` - `:json`; `:xml` is rejected.
     * `:protocol` - ignored.
 
@@ -126,7 +115,6 @@ defmodule ExMaps do
           | {:transit_routing_preference, transit_routing_preference()}
           | {:max_concurrency, pos_integer()}
           | {:timeout, pos_integer()}
-          | {:ttl, ttl()}
           | {:output_format, output_format()}
           | {:protocol, protocol()}
 
@@ -155,8 +143,7 @@ defmodule ExMaps do
       outside -90..90 or a longitude outside -180..180.
     * `{:invalid_option, key}` - invalid value of a known option.
     * `:unsupported_output_format` - `output_format: :xml`.
-    * `{:invalid_config, key}` - invalid `config :ex_maps, :cache`, or an `:api_key` that is
-      neither a string nor a charlist.
+    * `{:invalid_config, :api_key}` - an `:api_key` that is neither a string nor a charlist.
     * `:missing_api_key` - `config :ex_maps, :api_key` is `nil`, `""` or `~c""`.
     * `{http_error, body}` - Google answered with an error HTTP status; `body` is the raw body.
     * `%Jason.DecodeError{}` - a 200 response whose body is not JSON.
@@ -172,7 +159,7 @@ defmodule ExMaps do
             | :invalid_coordinates}
            | {:invalid_option, atom()}
            | :unsupported_output_format
-           | {:invalid_config, :cache | {:cache, :enabled | :ttl} | :api_key}
+           | {:invalid_config, :api_key}
            | :missing_api_key
            | Jason.DecodeError.t()
            | :timeout
@@ -188,9 +175,6 @@ defmodule ExMaps do
   @doc """
   Returns directions for every `%{origin: waypoint, destination: waypoint}` item.
 
-  When the cache is enabled, a cached `"OK"` result for the same request is returned
-  instead of calling Google.
-
   ## Examples
 
       iex> ExMaps.get_directions([%{origin: "Warsaw", destination: "Amsterdam"}], units: :metric)
@@ -205,9 +189,6 @@ defmodule ExMaps do
   @doc """
   Returns travel distances and times for every `%{origins: [waypoint], destinations: [waypoint]}`
   item.
-
-  When the cache is enabled, a cached `"OK"` result for the same request is returned
-  instead of calling Google.
 
   ## Examples
 

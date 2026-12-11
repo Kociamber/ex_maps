@@ -2,8 +2,8 @@ defmodule ExMaps.FakeGoogle do
   @moduledoc """
   Bypass helpers that stand in for the Google Maps legacy web services in tests.
 
-  `setup_bypass/1` points `:legacy_base_url` at a fresh Bypass server and clears
-  `ExMaps.Cache`, so tests using it must not be `async: true`.
+  `setup_bypass/1` points `:legacy_base_url` at a fresh Bypass server, so tests using it must
+  not be `async: true`.
 
       setup {ExMaps.FakeGoogle, :setup_bypass}
 
@@ -29,7 +29,6 @@ defmodule ExMaps.FakeGoogle do
     previous_base_url = Application.get_env(:ex_maps, :legacy_base_url)
     Application.put_env(:ex_maps, :legacy_base_url, "http://127.0.0.1:#{bypass.port}")
     on_exit(fn -> Application.put_env(:ex_maps, :legacy_base_url, previous_base_url) end)
-    ExMaps.Cache.delete_all()
     {:ok, bypass: bypass}
   end
 
@@ -52,7 +51,7 @@ defmodule ExMaps.FakeGoogle do
 
   @doc """
   Opens a Bypass server, routes Routes API requests to it and restores the previous base URL
-  on exit. Does not touch the cache.
+  on exit.
   """
   @spec setup_routes_bypass(map()) :: {:ok, bypass: Bypass.t()}
   def setup_routes_bypass(_context) do

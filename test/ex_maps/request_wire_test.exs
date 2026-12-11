@@ -42,9 +42,7 @@ defmodule ExMaps.RequestWireTest do
     assert conn.query_params["origins"] == "A|B"
   end
 
-  test "invalid items become error elements without a request or a cache entry", %{
-    bypass: bypass
-  } do
+  test "invalid items become error elements without a request", %{bypass: bypass} do
     FakeGoogle.expect_json(bypass, 200, %{"status" => "OK"})
 
     assert ExMaps.get_directions([
@@ -65,7 +63,6 @@ defmodule ExMaps.RequestWireTest do
              {:error, :unsupported_output_format}
            ]
 
-    assert ExMaps.Cache.count_all() == 0
     assert_received {:fake_google_request, _conn}
     refute_received {:fake_google_request, _conn}
   end

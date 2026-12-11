@@ -8,7 +8,6 @@ defmodule GetDistanceMatrixTest do
     base_url = Application.get_env(:ex_maps, :legacy_base_url)
     Application.put_env(:ex_maps, :api_key, System.fetch_env!("MAPS_API_KEY"))
     Application.put_env(:ex_maps, :legacy_base_url, nil)
-    ExMaps.Cache.delete_all()
 
     on_exit(fn ->
       Application.put_env(:ex_maps, :api_key, api_key)

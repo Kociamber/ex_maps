@@ -1,17 +1,20 @@
 defmodule ExMaps.Application do
   @moduledoc false
   use Application
-  alias ExMaps.Cache
+
+  require Logger
 
   @default_max_connections 50
   @default_connect_timeout 5_000
   @pool_idle_timeout 15_000
+  @obsolete_config_keys [:cache, ExMaps.Cache]
 
   def start(_type, _args) do
+    warn_obsolete_config()
+
     children = [
       {Task.Supervisor, name: ExMaps.TaskSupervisor},
-      {Finch, finch_options()},
-      Cache
+      {Finch, finch_options()}
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: ExMaps.Supervisor)
@@ -35,5 +38,17 @@ defmodule ExMaps.Application do
         ]
       }
     ]
+  end
+
+  @doc false
+  @spec warn_obsolete_config() :: :ok
+  def warn_obsolete_config do
+    for key <- @obsolete_config_keys, Application.get_env(:ex_maps, key) != nil do
+      Logger.warning(
+        "config :ex_maps, #{inspect(key)} is ignored: ExMaps 2.0 has no response cache"
+      )
+    end
+
+    :ok
   end
 end
