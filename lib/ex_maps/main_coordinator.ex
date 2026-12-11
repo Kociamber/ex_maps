@@ -1,23 +1,15 @@
 defmodule ExMaps.MainCoordinator do
-  @moduledoc """
-  Supervisor which will spawn a GenServer process for each interface type.
+  @moduledoc false
+
+  @doc false
+  @spec child_spec(keyword()) :: Supervisor.child_spec()
+  def child_spec(options),
+    do: %{id: __MODULE__, start: {__MODULE__, :start_link, [options]}, type: :supervisor}
+
+  @doc deprecated: "No process is needed; call ExMaps.get_directions/2 or get_distance_matrix/2"
+  @doc """
+  Returns `:ignore`; kept so existing supervision trees still start.
   """
-  use Supervisor
-  alias ExMaps.{DirectionsCoordinator, DistanceMatrixCoordinator}
-
-  # Client API.
-  def start_link(options \\ []) do
-    Supervisor.start_link(__MODULE__, [], options ++ [name: __MODULE__])
-  end
-
-  # Server callbacks.
-  @impl true
-  def init(_arg) do
-    children = [
-      DirectionsCoordinator,
-      DistanceMatrixCoordinator
-    ]
-
-    Supervisor.init(children, strategy: :one_for_one)
-  end
+  @spec start_link(keyword()) :: :ignore
+  def start_link(_options \\ []), do: :ignore
 end

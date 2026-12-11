@@ -1,66 +1,24 @@
 defmodule ExMaps.DirectionsCoordinator do
-  @moduledoc """
-  GenServer implementation for coordinating worker tasks.
+  @moduledoc false
+  alias ExMaps.{Executor, Worker}
 
-  This module manages the spawning of worker tasks to handle multiple requests concurrently,
-  ensuring efficient processing of directions requests.
-  """
-  use GenServer
-  alias ExMaps.Worker
+  @doc false
+  @spec child_spec(keyword()) :: Supervisor.child_spec()
+  def child_spec(options), do: %{id: __MODULE__, start: {__MODULE__, :start_link, [options]}}
 
+  @doc deprecated: "No process is needed; call ExMaps.get_directions/2"
   @doc """
-  Starts the GenServer with optional configuration.
-
-  ## Parameters
-  - `options`: A keyword list of options for the GenServer.
-
-  ## Examples
-
-      iex> ExMaps.DirectionsCoordinator.start_link()
-      {:ok, pid}
-
-  ## Returns
-  - `{:ok, pid}` on successful start
-  - `{:error, reason}` if there is an error
+  Returns `:ignore`; kept so existing supervision trees still start.
   """
-  @spec start_link(keyword()) :: {:ok, pid()} | {:error, any()}
-  def start_link(options \\ []) do
-    GenServer.start_link(__MODULE__, [], options ++ [name: __MODULE__])
-  end
+  @spec start_link(keyword()) :: :ignore
+  def start_link(_options \\ []), do: :ignore
 
+  @doc deprecated: "Use ExMaps.get_directions/2"
   @doc """
-  Spawns worker tasks to handle the given coordinates and options.
-
-  ## Parameters
-  - `coordinates`: A list of coordinate maps.
-  - `options`: A keyword list of options for the worker tasks.
-
-  ## Examples
-
-      iex> ExMaps.DirectionsCoordinator.spawn_workers([%{origin: "A", destination: "B"}], key: :value)
-      [%{...}, ...]
-
-  ## Returns
-  - A list of results from the worker tasks.
+  Same as `ExMaps.get_directions/2`.
   """
-  @spec spawn_workers([map()], keyword()) :: [any()]
+  @spec spawn_workers([map()], keyword()) :: [Worker.result() | Executor.error()]
   def spawn_workers(coordinates, options) do
-    GenServer.call(__MODULE__, {:spawn_workers, coordinates, options})
-  end
-
-  @impl true
-  def init(_initial_state) do
-    {:ok, []}
-  end
-
-  @impl true
-  def handle_call({:spawn_workers, coordinates, options}, _from, _state) do
-    worker_tasks =
-      Enum.map(coordinates, fn coord ->
-        Task.async(Worker, :get_results, [coord, options])
-      end)
-
-    results = Enum.map(worker_tasks, &Task.await/1)
-    {:reply, results, results}
+    Executor.run(coordinates, &Worker.get_results(:directions, &1, options), options)
   end
 end
