@@ -11,17 +11,49 @@ defmodule ExMaps.Error do
     * `:details` - a machine-readable cause, see `t:details/0`
     * `:message` - a human-readable description; it names option keys, enum values and counts,
       never waypoint values such as addresses
-    * `:http_status` - the HTTP status of a failed response, otherwise `nil`
-    * `:google_status` - the `"status"` Google returned with a failed response, otherwise `nil`
+    * `:http_status` - the HTTP status of the response that caused the error, otherwise `nil`;
+      it is also set for an HTTP 200 response with an unusable body
+    * `:google_status` - `error.status` from Google's error body, for example
+      `"PERMISSION_DENIED"`, otherwise `nil`
   """
 
   @typedoc """
-  The error category. `:invalid_input` is returned before any request is sent.
+  The error category:
+
+    * `:invalid_input` - the request or the options were rejected locally; nothing was sent
+    * `:invalid_config` - `config :ex_maps, :api_key` or `:timeout` is invalid; nothing was sent
+    * `:missing_api_key` - no API key is configured; nothing was sent
+    * `:bad_request` - Google answered HTTP 400
+    * `:unauthenticated` - Google answered HTTP 401
+    * `:permission_denied` - Google answered HTTP 403, for example a missing key or a disabled API
+    * `:not_found` - Google answered HTTP 404
+    * `:rate_limited` - Google answered HTTP 429
+    * `:server_error` - Google answered HTTP 500 or above
+    * `:unexpected_status` - Google answered any other status that is not 200, including 3xx,
+      or reported an error without an HTTP code inside a 200 response
+    * `:invalid_response` - an HTTP 200 response whose body is not JSON or has the wrong shape
+    * `:transport` - the connection failed, or Google did not answer within `:recv_timeout`
+    * `:timeout` - the call did not finish within the ExMaps `:timeout`
+    * `:worker_crashed` - the process running the request crashed
   """
-  @type reason :: :invalid_input
+  @type reason ::
+          :invalid_input
+          | :invalid_config
+          | :missing_api_key
+          | :bad_request
+          | :unauthenticated
+          | :permission_denied
+          | :not_found
+          | :rate_limited
+          | :server_error
+          | :unexpected_status
+          | :invalid_response
+          | :transport
+          | :timeout
+          | :worker_crashed
 
   @typedoc """
-  The cause of an `:invalid_input` error:
+  A machine-readable cause. For `:invalid_input`:
 
     * `{:invalid_request, :expected_keyword_options}` - the options are not a keyword list
     * `{:invalid_request, :expected_origin_and_destination}` - the route request is not
@@ -34,6 +66,16 @@ defmodule ExMaps.Error do
     * `{:invalid_option, key}` - the value of `key` is invalid or `key` is given more than once
     * `{:incompatible_option, key}` - the value of `key` is valid but not with the other options
     * `{:limit_exceeded, limit}` - the request exceeds one of Google's documented limits
+
+  For the other reasons:
+
+    * `{:invalid_config, key}` - `config :ex_maps, key` is invalid (`:invalid_config`)
+    * `{:transport, reason}` - the transport error, for example `:econnrefused`, `:timeout` or
+      `:checkout_timeout` (`:transport`)
+    * `:invalid_json` - the HTTP 200 body is not JSON (`:invalid_response`)
+    * `:unexpected_body` - the HTTP 200 body is JSON of the wrong shape (`:invalid_response`)
+    * a list of maps - `error.details` from Google's error body as returned, `[]` when absent;
+      `nil` when the body is not a Google error
   """
   @type details ::
           {:invalid_request,
@@ -45,6 +87,11 @@ defmodule ExMaps.Error do
           | {:invalid_option, atom()}
           | {:incompatible_option, atom()}
           | {:limit_exceeded, :intermediates | :elements | :address_or_place_id_waypoints}
+          | {:invalid_config, :api_key | :timeout}
+          | {:transport, atom()}
+          | :invalid_json
+          | :unexpected_body
+          | [map()]
 
   @typedoc """
   The error struct; every field defaults to `nil`.

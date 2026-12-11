@@ -12,6 +12,9 @@ defmodule ExMaps.FakeGoogle do
         assert [%{"status" => "OK"}] = ExMaps.get_directions([%{origin: "A", destination: "B"}])
         assert_received {:fake_google_request, %Plug.Conn{}}
       end
+
+  `setup_routes_bypass/1` and `expect_post/4` do the same for the Routes API via
+  `:routes_base_url`.
   """
   import ExUnit.Callbacks, only: [on_exit: 1]
 
@@ -43,6 +46,36 @@ defmodule ExMaps.FakeGoogle do
     Bypass.expect_once(bypass, fn conn ->
       conn = Conn.fetch_query_params(conn)
       send(test_pid, {:fake_google_request, conn})
+      json_response(conn, status, body)
+    end)
+  end
+
+  @doc """
+  Opens a Bypass server, routes Routes API requests to it and restores the previous base URL
+  on exit. Does not touch the cache.
+  """
+  @spec setup_routes_bypass(map()) :: {:ok, bypass: Bypass.t()}
+  def setup_routes_bypass(_context) do
+    bypass = Bypass.open()
+    previous_base_url = Application.get_env(:ex_maps, :routes_base_url)
+    Application.put_env(:ex_maps, :routes_base_url, "http://127.0.0.1:#{bypass.port}")
+    on_exit(fn -> Application.put_env(:ex_maps, :routes_base_url, previous_base_url) end)
+    {:ok, bypass: bypass}
+  end
+
+  @doc """
+  Expects exactly one POST to `path` and answers it with `body` encoded as JSON.
+
+  The received `Plug.Conn` and the raw request body are sent to the calling process as
+  `{:fake_google_post, conn, raw_body}`.
+  """
+  @spec expect_post(Bypass.t(), String.t(), pos_integer(), term()) :: :ok
+  def expect_post(bypass, path, status, body) do
+    test_pid = self()
+
+    Bypass.expect_once(bypass, "POST", path, fn conn ->
+      {:ok, raw_body, conn} = Conn.read_body(conn)
+      send(test_pid, {:fake_google_post, conn, raw_body})
       json_response(conn, status, body)
     end)
   end

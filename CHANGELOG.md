@@ -4,14 +4,22 @@
 
 ### Added
 
+- `ExMaps.Routes.compute_routes/2` and `ExMaps.Routes.compute_route_matrix/2` for the Routes API
+  (`computeRoutes`, `computeRouteMatrix`), which new Google Cloud projects must use. One request
+  per call, sent as JSON with the API key in the `X-Goog-Api-Key` header and a response field
+  mask, in a supervised task bounded by `:timeout`. Results are `{:ok, decoded_json}` (matrix
+  elements sorted by origin and destination index, missing indices set to 0, element errors kept)
+  or `{:error, %ExMaps.Error{}}`; nothing is cached or retried
 - `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
-  `google_status`) for the upcoming Routes API functions
+  `google_status`) returned by the Routes API functions
+- `config :ex_maps, :routes_base_url` (testing or proxy aid; default
+  `https://routes.googleapis.com`)
 
 ### Development
 
 - Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response
   field mask for `computeRoutes` and `computeRouteMatrix`, with local validation of Google's
-  documented option rules and limits; not yet used by any public function
+  documented option rules and limits
 
 ## 1.2.0 - 2026-12-11
 
