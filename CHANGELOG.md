@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
+  `google_status`) for the upcoming Routes API functions
+
+### Development
+
+- Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response
+  field mask for `computeRoutes` and `computeRouteMatrix`, with local validation of Google's
+  documented option rules and limits; not yet used by any public function
+
 ## 1.2.0 - 2026-12-11
 
 Google lists the Directions and Distance Matrix APIs as Legacy, and since October 2026 they
