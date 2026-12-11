@@ -72,9 +72,7 @@ defmodule ExMaps.HTTP do
     end
   end
 
-  @doc false
-  @spec url(String.t(), [Request.param()], term()) :: String.t()
-  def url(path, params, key) do
+  defp url(path, params, key) do
     base_url() <> path <> "?" <> URI.encode_query(params ++ [{"key", key}], :rfc3986)
   end
 

@@ -15,12 +15,4 @@ defmodule ExMaps.Worker do
     with {:ok, request} <- Request.build(service, coordinates, options),
          do: Api.send_and_parse_request(request)
   end
-
-  @doc """
-  Same as `get_results/3`, with the service inferred from the coordinate keys.
-  """
-  @spec get_results(map(), keyword()) :: result()
-  def get_results(coordinates, options) do
-    get_results(Request.infer_service(coordinates), coordinates, options)
-  end
 end

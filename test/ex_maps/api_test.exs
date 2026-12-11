@@ -3,7 +3,7 @@ defmodule ExMaps.ApiTest do
 
   import ExUnit.CaptureLog, only: [with_log: 1]
 
-  alias ExMaps.{Api, FakeGoogle, FinchHelpers, HTTP, Worker}
+  alias ExMaps.{FakeGoogle, FinchHelpers, HTTP}
   alias Plug.Conn
 
   @key "TEST_SECRET_KEY"
@@ -172,43 +172,6 @@ defmodule ExMaps.ApiTest do
 
     assert_received {:fake_google_request, conn}
     assert conn.query_string == "origin=A%20B&key=#{@key}"
-  end
-
-  test "Api.send_and_parse_request/2 builds, sends and classifies the request", %{
-    bypass: bypass
-  } do
-    FakeGoogle.expect_json(bypass, 429, @error_body)
-
-    assert Api.send_and_parse_request(@directions, []) ==
-             {:error, :too_many_requests, Jason.encode!(@error_body)}
-
-    assert Api.send_and_parse_request(@directions, output_format: :xml) ==
-             {:error, :unsupported_output_format}
-  end
-
-  test "Worker.get_results/2 infers the service from the coordinate keys", %{bypass: bypass} do
-    test_pid = self()
-
-    for path <- ["/maps/api/directions/json", "/maps/api/distancematrix/json"] do
-      Bypass.expect_once(bypass, "GET", path, fn conn ->
-        send(test_pid, {:requested, conn.request_path})
-        FakeGoogle.json_response(conn, 200, %{"status" => "OK"})
-      end)
-    end
-
-    assert without_secret_leak(fn -> Worker.get_results(@directions, []) end) ==
-             %{"status" => "OK"}
-
-    assert_received {:requested, "/maps/api/directions/json"}
-
-    assert without_secret_leak(fn ->
-             Worker.get_results(%{origins: ["A"], destinations: ["B"]}, [])
-           end) == %{"status" => "OK"}
-
-    assert_received {:requested, "/maps/api/distancematrix/json"}
-
-    assert Worker.get_results(%{from: "A"}, []) ==
-             {:error, {:invalid_request, :expected_origin_and_destination}}
   end
 
   defp requests(counter, path), do: Agent.get(counter, &Map.get(&1, path, 0))

@@ -30,6 +30,10 @@
 - The response cache: `ExMaps.Cache`, the `nebulex` dependency, `config :ex_maps, :cache`, the
   per-call `:ttl` option and the cache configuration errors; a leftover `:cache` or
   `ExMaps.Cache` config is ignored with a warning at start
+- `ExMaps.DirectionsCoordinator`, `ExMaps.DistanceMatrixCoordinator`, `ExMaps.MainCoordinator`
+  and `ExMaps.RequestString` (deprecated in 1.2.0), and the compatibility functions
+  `ExMaps.Api.send_and_parse_request/2` and `ExMaps.Worker.get_results/2`; use
+  `ExMaps.get_directions/2` and `ExMaps.get_distance_matrix/2`
 
 ### Development
 

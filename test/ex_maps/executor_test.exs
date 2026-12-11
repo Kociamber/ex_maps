@@ -3,13 +3,7 @@ defmodule ExMaps.ExecutorTest do
 
   import ExUnit.CaptureLog, only: [capture_log: 1]
 
-  alias ExMaps.{
-    DirectionsCoordinator,
-    DistanceMatrixCoordinator,
-    Executor,
-    FakeGoogle,
-    MainCoordinator
-  }
+  alias ExMaps.{Executor, FakeGoogle}
 
   doctest Executor
 
@@ -185,33 +179,24 @@ defmodule ExMaps.ExecutorTest do
     assert requests(counter) == 0
   end
 
-  test "(g) no coordinator processes; deprecated shims behave like ExMaps", %{
-    bypass: bypass,
-    counter: counter
-  } do
-    stub_google(bypass, counter)
-
-    for coordinator <- [DirectionsCoordinator, DistanceMatrixCoordinator, MainCoordinator] do
-      assert Process.whereis(coordinator) == nil
-      assert coordinator.start_link() == :ignore
-      assert coordinator.start_link(name: coordinator) == :ignore
+  test "(g) no shim modules or compatibility functions; only the task and Finch children" do
+    for module <- [
+          ExMaps.DirectionsCoordinator,
+          ExMaps.DistanceMatrixCoordinator,
+          ExMaps.MainCoordinator,
+          ExMaps.RequestString
+        ] do
+      refute Code.ensure_loaded?(module)
     end
+
+    assert Code.ensure_loaded?(ExMaps.Api) and Code.ensure_loaded?(ExMaps.Worker)
+    refute function_exported?(ExMaps.Api, :send_and_parse_request, 2)
+    refute function_exported?(ExMaps.Worker, :get_results, 2)
 
     child_ids =
       for {id, _pid, _type, _modules} <- Supervisor.which_children(ExMaps.Supervisor), do: id
 
     assert MapSet.new(child_ids) == MapSet.new([ExMaps.TaskSupervisor, ExMaps.Finch])
-
-    directions = [item("shim")]
-    matrix = [%{origins: ["shim-matrix@0"], destinations: ["B"]}]
-
-    assert DirectionsCoordinator.spawn_workers(directions, []) ==
-             ExMaps.get_directions(directions, [])
-
-    assert DistanceMatrixCoordinator.spawn_workers(matrix, []) ==
-             ExMaps.get_distance_matrix(matrix, [])
-
-    assert origins(ExMaps.get_directions(directions)) == ["shim@0"]
   end
 
   test "(h) a burst of 403 responses leaves :ex_maps running", %{

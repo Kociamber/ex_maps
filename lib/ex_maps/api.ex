@@ -35,26 +35,6 @@ defmodule ExMaps.Api do
     |> parse_response()
   end
 
-  @doc """
-  Sends a request for the given coordinates and options and classifies the response.
-
-  Kept for compatibility. The service is inferred from the coordinate keys; input rejected
-  by `ExMaps.Request.build/3` returns its `{:error, reason}` without sending a request.
-
-  ## Examples
-
-      iex> ExMaps.Api.send_and_parse_request(%{origin: "Warsaw", destination: "Amsterdam"}, [])
-      %{"status" => "OK", ...}
-
-  """
-  @spec send_and_parse_request(map(), keyword()) :: result()
-  def send_and_parse_request(coordinates, options) do
-    with {:ok, request} <-
-           Request.build(Request.infer_service(coordinates), coordinates, options) do
-      send_and_parse_request(request)
-    end
-  end
-
   defp parse_response({:ok, 200, body}) do
     with {:ok, response} <- Jason.decode(body), do: response
   end

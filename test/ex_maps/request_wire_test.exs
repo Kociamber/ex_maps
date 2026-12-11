@@ -1,7 +1,7 @@
 defmodule ExMaps.RequestWireTest do
   use ExUnit.Case, async: false
 
-  alias ExMaps.{FakeGoogle, RequestString}
+  alias ExMaps.FakeGoogle
 
   setup {FakeGoogle, :setup_bypass}
 
@@ -65,30 +65,5 @@ defmodule ExMaps.RequestWireTest do
 
     assert_received {:fake_google_request, _conn}
     refute_received {:fake_google_request, _conn}
-  end
-
-  test "9: RequestString.build/2 ignores the protocol option and always uses HTTPS" do
-    Application.put_env(:ex_maps, :legacy_base_url, nil)
-
-    url = RequestString.build(%{origin: "A", destination: "B"}, protocol: :http)
-
-    assert String.starts_with?(url, "https://")
-
-    assert String.ends_with?(
-             url,
-             "/maps/api/directions/json?origin=A&destination=B&key=TEST_SECRET_KEY"
-           )
-  end
-
-  test "RequestString.build/2 encodes, honours legacy_base_url and raises on invalid input", %{
-    bypass: bypass
-  } do
-    assert RequestString.build(%{origins: ["A B"], destinations: ["C|D"]}, units: :metric) ==
-             "http://127.0.0.1:#{bypass.port}/maps/api/distancematrix/json" <>
-               "?origins=A%20B&destinations=C%7CD&units=metric&key=TEST_SECRET_KEY"
-
-    assert_raise ArgumentError, fn ->
-      RequestString.build(%{origin: "A", destination: "B"}, output_format: :xml)
-    end
   end
 end

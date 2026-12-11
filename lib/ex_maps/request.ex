@@ -80,12 +80,6 @@ defmodule ExMaps.Request do
     end
   end
 
-  @doc false
-  @spec infer_service(term()) :: service()
-  def infer_service(%{origin: _, destination: _}), do: :directions
-  def infer_service(%{origins: _, destinations: _}), do: :distance_matrix
-  def infer_service(_coordinates), do: :directions
-
   defp required_params(:directions, %{origin: origin, destination: destination}) do
     collect(
       [{"origin", [origin]}, {"destination", [destination]}],
