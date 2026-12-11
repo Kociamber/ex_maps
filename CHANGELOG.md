@@ -40,6 +40,7 @@
 - An invalid config `:timeout` or `:max_concurrency` is `:invalid_config`, an invalid or
   duplicated option `:invalid_input`
 - Crash reports of legacy items no longer include the request (items run as indices)
+- Requires Elixir `~> 1.18` (built-in `JSON`); stay on 1.2.0 for Elixir 1.17
 
 ### Removed
 
@@ -50,6 +51,7 @@
   and `ExMaps.RequestString` (deprecated in 1.2.0), and the compatibility functions
   `ExMaps.Api.send_and_parse_request/2` and `ExMaps.Worker.get_results/2`; use
   `ExMaps.get_directions/2` and `ExMaps.get_distance_matrix/2`
+- The direct `jason` dependency
 
 ### Development
 

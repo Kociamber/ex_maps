@@ -16,7 +16,7 @@ defmodule ExMaps.ResponseErrors do
       google_error(
         status_reason(status),
         status,
-        Jason.decode(body),
+        JSON.decode(body),
         "Google returned HTTP #{status}"
       )
 

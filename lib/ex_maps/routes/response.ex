@@ -12,7 +12,7 @@ defmodule ExMaps.Routes.Response do
   is `{:error, %ExMaps.Error{}}`. The response body is never part of a result.
   """
   @spec routes(HTTP.response()) :: {:ok, map()} | {:error, Error.t()}
-  def routes({:ok, 200, body}), do: body |> Jason.decode() |> routes_body()
+  def routes({:ok, 200, body}), do: body |> JSON.decode() |> routes_body()
   def routes(response), do: ResponseErrors.failure(response)
 
   @doc """
@@ -24,7 +24,7 @@ defmodule ExMaps.Routes.Response do
   else is `{:error, %ExMaps.Error{}}`. The response body is never part of a result.
   """
   @spec matrix(HTTP.response()) :: {:ok, [map()]} | {:error, Error.t()}
-  def matrix({:ok, 200, body}), do: body |> Jason.decode() |> matrix_body()
+  def matrix({:ok, 200, body}), do: body |> JSON.decode() |> matrix_body()
   def matrix(response), do: ResponseErrors.failure(response)
 
   defp routes_body({:ok, route}) when is_map(route), do: {:ok, route}

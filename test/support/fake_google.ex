@@ -87,6 +87,6 @@ defmodule ExMaps.FakeGoogle do
   def json_response(conn, status, body) do
     conn
     |> Conn.put_resp_content_type("application/json")
-    |> Conn.resp(status, Jason.encode!(body))
+    |> Conn.resp(status, JSON.encode!(body))
   end
 end

@@ -7,7 +7,7 @@ defmodule ExMaps.MixProject do
       app: :ex_maps,
       name: "ExMaps",
       version: "1.2.0",
-      elixir: "~> 1.17",
+      elixir: "~> 1.18",
       description: "Google Maps Directions and Distance Matrix (Legacy) API client",
       source_url: @github_url,
       homepage_url: @github_url,
@@ -49,7 +49,6 @@ defmodule ExMaps.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
-      {:jason, "~> 1.4"},
       {:req, "~> 0.7.5"}
     ]
   end

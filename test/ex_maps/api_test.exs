@@ -222,7 +222,7 @@ defmodule ExMaps.ApiTest do
     FakeGoogle.expect_json(bypass, 403, @error_body)
 
     assert HTTP.get("/maps/api/directions/json", [{"origin", "A B"}]) ==
-             {:ok, 403, Jason.encode!(@error_body)}
+             {:ok, 403, JSON.encode!(@error_body)}
 
     assert_received {:fake_google_request, conn}
     assert conn.query_string == "origin=A%20B&key=#{@key}"

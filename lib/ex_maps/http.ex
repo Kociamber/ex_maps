@@ -67,7 +67,7 @@ defmodule ExMaps.HTTP do
           {"X-Goog-Api-Key", key},
           {"X-Goog-FieldMask", field_mask}
         ],
-        Jason.encode!(body)
+        JSON.encode!(body)
       )
     end
   end

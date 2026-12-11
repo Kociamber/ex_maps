@@ -13,7 +13,7 @@ defmodule ExMaps.Routes.ResponseTest do
   end
 
   defp google_body(status, overrides \\ %{}) do
-    Jason.encode!(%{
+    JSON.encode!(%{
       "error" =>
         Map.merge(
           %{
@@ -56,8 +56,8 @@ defmodule ExMaps.Routes.ResponseTest do
   describe "error body variants" do
     test "a list-wrapped error is read like an unwrapped one" do
       error = %{"code" => 403, "message" => "m", "status" => "S", "details" => [%{"r" => 1}]}
-      wrapped = Jason.encode!([%{"error" => error}])
-      unwrapped = Jason.encode!(%{"error" => error})
+      wrapped = JSON.encode!([%{"error" => error}])
+      unwrapped = JSON.encode!(%{"error" => error})
 
       for fun <- [:routes, :matrix] do
         assert classify(fun, {:ok, 403, wrapped}) == classify(fun, {:ok, 403, unwrapped})
@@ -69,7 +69,7 @@ defmodule ExMaps.Routes.ResponseTest do
 
     test "missing or non-list details become []" do
       no_details =
-        Jason.encode!(%{"error" => %{"code" => 403, "message" => "m", "status" => "S"}})
+        JSON.encode!(%{"error" => %{"code" => 403, "message" => "m", "status" => "S"}})
 
       assert {:error, %Error{details: []}} = classify(:routes, {:ok, 403, no_details})
 
@@ -176,7 +176,7 @@ defmodule ExMaps.Routes.ResponseTest do
     end
 
     test "missing indices are set to 0 and the input order is kept" do
-      body = Jason.encode!([%{"duration" => "2s"}, %{"duration" => "1s"}])
+      body = JSON.encode!([%{"duration" => "2s"}, %{"duration" => "1s"}])
 
       assert classify(:matrix, {:ok, 200, body}) ==
                {:ok,
@@ -193,14 +193,14 @@ defmodule ExMaps.Routes.ResponseTest do
         "localizedValues" => %{"distance" => %{"text" => "1 km"}}
       }
 
-      assert classify(:matrix, {:ok, 200, Jason.encode!([element])}) == {:ok, [element]}
+      assert classify(:matrix, {:ok, 200, JSON.encode!([element])}) == {:ok, [element]}
     end
   end
 
   describe "stream errors" do
     test "an element with an error makes the call an error" do
       body =
-        Jason.encode!([
+        JSON.encode!([
           %{"originIndex" => 0, "destinationIndex" => 0, "status" => %{}},
           %{
             "error" => %{
@@ -223,7 +223,7 @@ defmodule ExMaps.Routes.ResponseTest do
     end
 
     test "an error without code or message uses the stream fallback" do
-      body = Jason.encode!([%{"error" => %{"status" => "UNAVAILABLE"}}])
+      body = JSON.encode!([%{"error" => %{"status" => "UNAVAILABLE"}}])
 
       assert classify(:matrix, {:ok, 200, body}) ==
                {:error,

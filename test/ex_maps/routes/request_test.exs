@@ -15,7 +15,7 @@ defmodule ExMaps.Routes.RequestTest do
 
   defp ok!(result) do
     assert {:ok, %{path: _, body: body, field_mask: mask} = built} = result
-    assert is_binary(Jason.encode!(body))
+    assert is_binary(JSON.encode!(body))
     assert is_binary(mask)
     built
   end

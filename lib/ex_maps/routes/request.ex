@@ -240,7 +240,7 @@ defmodule ExMaps.Routes.Request do
   end
 
   defp check_unique(opts) do
-    case first_duplicate(Keyword.keys(opts), MapSet.new()) do
+    case first_duplicate(Keyword.keys(opts), %{}) do
       :none ->
         :ok
 
@@ -252,9 +252,9 @@ defmodule ExMaps.Routes.Request do
   defp first_duplicate([], _seen), do: :none
 
   defp first_duplicate([key | keys], seen) do
-    if MapSet.member?(seen, key),
+    if Map.has_key?(seen, key),
       do: {:duplicate, key},
-      else: first_duplicate(keys, MapSet.put(seen, key))
+      else: first_duplicate(keys, Map.put(seen, key, true))
   end
 
   defp routes_waypoints(%{origin: origin, destination: destination} = request)
@@ -352,7 +352,7 @@ defmodule ExMaps.Routes.Request do
       else: :error
   end
 
-  defp unique_keys?(keyword), do: first_duplicate(Keyword.keys(keyword), MapSet.new()) == :none
+  defp unique_keys?(keyword), do: first_duplicate(Keyword.keys(keyword), %{}) == :none
 
   defp modifier_json({key, true}) when is_map_key(@modifiers, key),
     do: {:ok, {Map.fetch!(@modifiers, key), true}}

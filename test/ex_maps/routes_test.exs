@@ -110,9 +110,9 @@ defmodule ExMaps.RoutesTest do
              ]
 
       assert Conn.get_req_header(conn, "content-type") == ["application/json"]
-      assert Jason.decode!(raw) == built.body
+      assert JSON.decode!(raw) == built.body
       refute raw =~ @key
-      refute Map.has_key?(Jason.decode!(raw), "timeout")
+      refute Map.has_key?(JSON.decode!(raw), "timeout")
     end
 
     test "A2. compute_route_matrix sends the built body and mask and sorts the result", %{
@@ -150,7 +150,7 @@ defmodule ExMaps.RoutesTest do
                "duration,originIndex,destinationIndex,status"
              ]
 
-      assert Jason.decode!(raw) == built.body
+      assert JSON.decode!(raw) == built.body
       assert [%{"routeModifiers" => %{"avoidTolls" => true}} | _] = built.body["origins"]
     end
 
@@ -168,7 +168,7 @@ defmodule ExMaps.RoutesTest do
       FakeGoogle.expect_post(bypass, @routes_path, 403, body)
 
       assert HTTP.post_json(@routes_path, %{"a" => "Łódź"}, "routes.duration") ==
-               {:ok, 403, Jason.encode!(body)}
+               {:ok, 403, JSON.encode!(body)}
 
       assert_received {:fake_google_post, _conn, raw}
       assert raw == ~s({"a":"Łódź"})

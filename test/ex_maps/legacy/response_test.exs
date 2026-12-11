@@ -14,14 +14,14 @@ defmodule ExMaps.Legacy.ResponseTest do
   end
 
   defp status_body(status, extra),
-    do: Jason.encode!(Map.merge(%{"status" => status}, extra))
+    do: JSON.encode!(Map.merge(%{"status" => status}, extra))
 
   describe "HTTP 200 body status" do
     for status <- ["OK", "ZERO_RESULTS"] do
       test "#{status} is {:ok, map}" do
         body = %{"status" => unquote(status), "error_message" => "m", "routes" => []}
 
-        assert classify({:ok, 200, Jason.encode!(body)}) == {:ok, body}
+        assert classify({:ok, 200, JSON.encode!(body)}) == {:ok, body}
       end
     end
 
@@ -81,7 +81,7 @@ defmodule ExMaps.Legacy.ResponseTest do
 
     for body <- [%{"routes" => []}, %{"status" => 1}] do
       test "#{inspect(body)} has no status" do
-        assert classify({:ok, 200, Jason.encode!(unquote(Macro.escape(body)))}) ==
+        assert classify({:ok, 200, JSON.encode!(unquote(Macro.escape(body)))}) ==
                  {:error,
                   %Error{
                     reason: :invalid_response,
@@ -150,7 +150,7 @@ defmodule ExMaps.Legacy.ResponseTest do
   describe "non-200 with another body" do
     test "a Routes error body is read like in the Routes API" do
       body =
-        Jason.encode!(%{
+        JSON.encode!(%{
           "error" => %{
             "status" => "PERMISSION_DENIED",
             "message" => "x",

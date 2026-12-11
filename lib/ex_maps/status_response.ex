@@ -25,10 +25,10 @@ defmodule ExMaps.StatusResponse do
   def classify(response, ok_statuses \\ ["OK", "ZERO_RESULTS"])
 
   def classify({:ok, 200, body}, ok_statuses),
-    do: body |> Jason.decode() |> ok_body(ok_statuses)
+    do: body |> JSON.decode() |> ok_body(ok_statuses)
 
   def classify({:ok, http_status, body} = response, _ok_statuses),
-    do: body |> Jason.decode() |> error_body(http_status, response)
+    do: body |> JSON.decode() |> error_body(http_status, response)
 
   def classify(response, _ok_statuses), do: ResponseErrors.failure(response)
 
