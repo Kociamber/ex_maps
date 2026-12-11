@@ -23,6 +23,7 @@
   `ZERO_RESULTS` is `{:ok, map}`
 - `ExMaps.Elevation.elevation/2` and `elevation_along_path/3` (Elevation API, up to 512 points
   per request)
+- `ExMaps.TimeZone.time_zone/2` (Time Zone API; `:timestamp` defaults to now)
 
 ### Changed
 
