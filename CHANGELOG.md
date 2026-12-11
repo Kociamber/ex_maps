@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - YYYY-MM-DD
+
+There is no 1.3.0: 2.0.0 follows 1.2.0. It adds the Routes API, moves to Req, removes the
+response cache, gives every function one result shape and adds Places (New), Geocoding,
+Elevation and Time Zone. See the "Upgrading to 2.0" guide.
 
 ### Added
 
@@ -55,6 +59,15 @@
   duplicated option `:invalid_input`
 - Crash reports of legacy items no longer include the request (items run as indices)
 - Requires Elixir `~> 1.18` (built-in `JSON`); stay on 1.2.0 for Elixir 1.17
+- The README is rewritten; configuration, legacy details and operational notes (caching terms,
+  Finch telemetry, global Req options) are in the `ExMaps` module docs, with new guides:
+  "Upgrading to 2.0", "Migrating to Routes" and "Coming from google_maps"
+
+### Deprecated
+
+- `ExMaps.get_directions/2` and `ExMaps.get_distance_matrix/2` are deprecated in the docs (no
+  compile warning); Google keeps the legacy APIs for existing projects, and ExMaps keeps them
+  in 2.x
 
 ### Removed
 

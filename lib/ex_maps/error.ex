@@ -4,6 +4,13 @@ defmodule ExMaps.Error do
 
   It is an exception, so it can also be raised, and `Exception.message/1` returns `:message`.
 
+  Routes and Places report errors with an HTTP status and an `error` body. The
+  maps.googleapis.com services (the legacy Directions and Distance Matrix functions, Geocoding,
+  Elevation and Time Zone) also answer HTTP 200 with an error `"status"` in the body; such a
+  response is an error with `http_status: 200` and `google_status` set to that status, unless
+  the status means "no data" (`"ZERO_RESULTS"`, and `"DATA_NOT_AVAILABLE"` for Elevation),
+  which is `{:ok, map}`.
+
   ## Fields
 
     * `:reason` - the error category; `:invalid_input` means the request or the options were
@@ -13,10 +20,10 @@ defmodule ExMaps.Error do
       never waypoint values such as addresses
     * `:http_status` - the HTTP status of the response that caused the error, otherwise `nil`;
       it is also set for an HTTP 200 response with an unusable body, and is `200` for an error
-      `"status"` in a legacy response body
-    * `:google_status` - `error.status` from a Routes error body, for example
-      `"PERMISSION_DENIED"`, or the `"status"` of a legacy response body, for example
-      `"REQUEST_DENIED"`, otherwise `nil`
+      `"status"` in a response body
+    * `:google_status` - `error.status` from a Routes or Places error body, for example
+      `"PERMISSION_DENIED"`, or the `"status"` of a maps.googleapis.com response body, for
+      example `"REQUEST_DENIED"`, otherwise `nil`
   """
 
   @typedoc """
@@ -26,19 +33,17 @@ defmodule ExMaps.Error do
     * `:invalid_config` - `config :ex_maps, :api_key`, `:timeout` or `:max_concurrency` is
       invalid; nothing was sent
     * `:missing_api_key` - no API key is configured; nothing was sent
-    * `:bad_request` - Google answered HTTP 400, or a legacy body status `"INVALID_REQUEST"`,
+    * `:bad_request` - Google answered HTTP 400, or a body status `"INVALID_REQUEST"`,
       `"MAX_WAYPOINTS_EXCEEDED"`, `"MAX_ROUTE_LENGTH_EXCEEDED"`, `"MAX_ELEMENTS_EXCEEDED"` or
       `"MAX_DIMENSIONS_EXCEEDED"`
     * `:unauthenticated` - Google answered HTTP 401
     * `:permission_denied` - Google answered HTTP 403, for example a missing key or a disabled API,
-      or a legacy body status `"REQUEST_DENIED"` or `"OVER_DAILY_LIMIT"`
-    * `:not_found` - Google answered HTTP 404, or a legacy body status `"NOT_FOUND"`
-    * `:rate_limited` - Google answered HTTP 429, or a legacy body status `"OVER_QUERY_LIMIT"`
-    * `:server_error` - Google answered HTTP 500 or above, or a legacy body status
-      `"UNKNOWN_ERROR"`
+      or a body status `"REQUEST_DENIED"` or `"OVER_DAILY_LIMIT"`
+    * `:not_found` - Google answered HTTP 404, or a body status `"NOT_FOUND"`
+    * `:rate_limited` - Google answered HTTP 429, or a body status `"OVER_QUERY_LIMIT"`
+    * `:server_error` - Google answered HTTP 500 or above, or a body status `"UNKNOWN_ERROR"`
     * `:unexpected_status` - Google answered any other status that is not 200, including 3xx,
-      reported an error without an HTTP code inside a 200 response, or an unknown legacy body
-      status
+      reported an error without an HTTP code inside a 200 response, or an unknown body status
     * `:invalid_response` - an HTTP 200 response whose body is not JSON or has the wrong shape
     * `:transport` - the connection failed, the Finch pool of the Google host (one pool of
       `:max_connections` per host: maps, routes, places) had no free connection within
@@ -105,9 +110,9 @@ defmodule ExMaps.Error do
       (`:transport`)
     * `:invalid_json` - the HTTP 200 body is not JSON (`:invalid_response`)
     * `:unexpected_body` - the HTTP 200 body is JSON of the wrong shape (`:invalid_response`)
-    * a list of maps - `error.details` from a Routes error body as returned, `[]` when absent,
-      or the `"geocoded_waypoints"` of a legacy `"NOT_FOUND"` body, `[]` for other legacy body
-      statuses; `nil` when the body is not a Google error
+    * a list of maps - `error.details` from a Routes or Places error body as returned, `[]`
+      when absent, or the `"geocoded_waypoints"` of a Directions `"NOT_FOUND"` body, `[]` for
+      other body statuses; `nil` when the body is not a Google error
   """
   @type details ::
           {:invalid_request,

@@ -6,9 +6,10 @@ defmodule ExMaps.MixProject do
     [
       app: :ex_maps,
       name: "ExMaps",
-      version: "1.2.0",
+      version: "2.0.0",
       elixir: "~> 1.18",
-      description: "Google Maps Directions and Distance Matrix (Legacy) API client",
+      description:
+        "Google Maps Platform client: Routes, Places (New), Geocoding, Elevation, Time Zone, plus the legacy Directions and Distance Matrix APIs",
       source_url: @github_url,
       homepage_url: @github_url,
       package: [
@@ -26,8 +27,15 @@ defmodule ExMaps.MixProject do
       deps: deps(),
       docs: [
         main: "readme",
-        extras: ["README.md", "CHANGELOG.md"],
-        skip_undefined_reference_warnings_on: ["CHANGELOG.md"]
+        extras: [
+          "README.md",
+          "guides/upgrading_to_2_0.md",
+          "guides/migrating_to_routes.md",
+          "guides/coming_from_google_maps.md",
+          "CHANGELOG.md"
+        ],
+        groups_for_extras: [Guides: ~r{guides/}],
+        skip_undefined_reference_warnings_on: ["CHANGELOG.md", "guides/upgrading_to_2_0.md"]
       ]
     ]
   end
