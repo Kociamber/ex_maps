@@ -1,10 +1,5 @@
 defmodule ExMaps.DirectionsCoordinator do
-  @moduledoc """
-  Deprecated compatibility shim; use `ExMaps.get_directions/2`.
-
-  No process is started any more: requests run in the calling process through
-  `ExMaps.Executor`, so calls never queue behind each other.
-  """
+  @moduledoc false
   alias ExMaps.{Executor, Worker}
 
   @doc false

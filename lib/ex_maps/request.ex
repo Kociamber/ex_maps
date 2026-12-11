@@ -1,13 +1,5 @@
 defmodule ExMaps.Request do
-  @moduledoc """
-  Pure builder for Google Maps Directions and Distance Matrix (Legacy) requests.
-
-  `build/3` validates the coordinates and options of one request item and returns the
-  endpoint path with the query parameters in a fixed order, so that option order never
-  changes the result. The parameters never contain the API key; it is added at the HTTP
-  boundary. Parameter values are not URL-encoded here; encode them with
-  `URI.encode_query(params, :rfc3986)`.
-  """
+  @moduledoc false
 
   @type service :: :directions | :distance_matrix
   @type param :: {String.t(), String.t()}
@@ -61,6 +53,9 @@ defmodule ExMaps.Request do
   Invalid values of known options return `{:error, {:invalid_option, key}}`; unknown keys
   and `:protocol` are ignored. `output_format: :xml` returns
   `{:error, :unsupported_output_format}`.
+
+  Parameters are in a fixed order, never contain the API key and are not URL-encoded; the
+  HTTP boundary adds the key and encodes them with `URI.encode_query(params, :rfc3986)`.
 
   ## Examples
 

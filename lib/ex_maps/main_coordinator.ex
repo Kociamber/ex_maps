@@ -1,8 +1,5 @@
 defmodule ExMaps.MainCoordinator do
-  @moduledoc """
-  Deprecated compatibility shim. No longer part of the supervision tree and starts no
-  process; requests run in the calling process through `ExMaps.Executor`.
-  """
+  @moduledoc false
 
   @doc false
   @spec child_spec(keyword()) :: Supervisor.child_spec()

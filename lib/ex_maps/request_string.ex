@@ -1,14 +1,5 @@
 defmodule ExMaps.RequestString do
-  @moduledoc """
-  Builds full Google Maps API request URLs, including the API key.
-
-  Kept for compatibility; requests are built by `ExMaps.Request`.
-
-  The scheme and host are always `https://maps.googleapis.com`; the `:protocol` option is
-  ignored. As a testing or proxy aid they can be replaced with
-  `config :ex_maps, legacy_base_url: "http://localhost:4000"` (scheme, host and optional
-  port, no trailing slash).
-  """
+  @moduledoc false
   alias ExMaps.{HTTP, Request}
 
   @doc deprecated: "Use ExMaps.get_directions/2 or ExMaps.get_distance_matrix/2"
@@ -17,7 +8,8 @@ defmodule ExMaps.RequestString do
 
   The service is inferred from the coordinate keys: `origin`/`destination` selects
   Directions, `origins`/`destinations` selects Distance Matrix. Raises `ArgumentError` when
-  `ExMaps.Request.build/3` rejects the input.
+  `ExMaps.Request.build/3` rejects the input. The URL always starts with
+  `https://maps.googleapis.com` unless `config :ex_maps, :legacy_base_url` replaces it.
 
   ## Examples
 

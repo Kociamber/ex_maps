@@ -1,21 +1,5 @@
 defmodule ExMaps.Api do
-  @moduledoc """
-  Sends Google Maps legacy requests and classifies the responses.
-
-  | Outcome | Result |
-  |---|---|
-  | 200 with JSON | the decoded map, whatever its `"status"` |
-  | 200 with invalid JSON | `{:error, %Jason.DecodeError{}}` |
-  | 400 | `{:error, :bad_request, body}` |
-  | 401 | `{:error, :api_key_invalid, body}` |
-  | 403 | `{:error, :forbidden, body}` |
-  | 404 | `{:error, :not_found, body}` |
-  | 429 | `{:error, :too_many_requests, body}` |
-  | 500 and above | `{:error, :server_error, body}` |
-  | any other status | `{:error, {:unexpected_status, status}, body}` |
-  | missing API key | `{:error, :missing_api_key}`, no request sent |
-  | transport error | `{:error, reason}` |
-  """
+  @moduledoc false
   alias ExMaps.{HTTP, Request}
 
   @type result ::
@@ -34,6 +18,15 @@ defmodule ExMaps.Api do
   Sends a request built by `ExMaps.Request.build/3` and classifies the response.
 
   The configured API key is appended to the query parameters by `ExMaps.HTTP`, never earlier.
+
+  | Outcome | Result |
+  |---|---|
+  | 200 with JSON | the decoded map, whatever its `"status"` |
+  | 200 with invalid JSON | `{:error, %Jason.DecodeError{}}` |
+  | 400, 401, 403, 404, 429 | `{:error, :bad_request \| :api_key_invalid \| :forbidden \| :not_found \| :too_many_requests, body}` |
+  | 500 and above | `{:error, :server_error, body}` |
+  | any other status | `{:error, {:unexpected_status, status}, body}` |
+  | missing API key or transport error | `{:error, reason}` |
   """
   @spec send_and_parse_request(Request.t()) :: result()
   def send_and_parse_request(%{path: path, params: params}) do

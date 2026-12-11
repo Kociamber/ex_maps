@@ -1,21 +1,5 @@
 defmodule ExMaps.HTTP do
-  @moduledoc """
-  HTTP boundary for the Google Maps legacy web services.
-
-  `get/2` adds the configured API key to the query, sends the request through the `:ex_maps`
-  hackney pool and returns only the status code and body, or the transport error reason.
-  It never returns the request URL or HTTPoison structs, so the key cannot leak into
-  results, logs or exit reasons.
-
-  Configuration (`config :ex_maps, ...`):
-
-    * `:api_key` - read on every call; `nil` or `""` returns `{:error, :missing_api_key}`
-      without sending a request
-    * `:recv_timeout` - response timeout in milliseconds, default `10_000`
-    * `:connect_timeout` - connection timeout in milliseconds, default `5_000`
-    * `:legacy_base_url` - scheme, host and optional port replacing
-      `https://maps.googleapis.com` (testing or proxy aid, no trailing slash)
-  """
+  @moduledoc false
 
   alias ExMaps.Request
 
@@ -29,7 +13,12 @@ defmodule ExMaps.HTTP do
   Sends a GET request for `path` with the encoded `params` plus the configured API key.
 
   Returns `{:ok, status, body}` for any HTTP response and `{:error, reason}` for a missing
-  key or a transport error (for example `:econnrefused` or `:timeout`).
+  key or a transport error (for example `:econnrefused` or `:timeout`). Never returns the URL
+  or HTTPoison structs, so the key cannot leak into results, logs or exit reasons.
+
+  Reads `config :ex_maps` on every call: `:api_key`, `:recv_timeout` (default `10_000`),
+  `:connect_timeout` (default `5_000`) and `:legacy_base_url` (replaces
+  `https://maps.googleapis.com`; testing or proxy aid, no trailing slash).
   """
   @spec get(String.t(), [Request.param()]) :: response()
   def get(path, params) do

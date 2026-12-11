@@ -1,30 +1,5 @@
 defmodule ExMaps.Worker do
-  @moduledoc """
-  Per-item pipeline run inside the tasks started by `ExMaps.Executor`: build the request,
-  look it up in `ExMaps.Cache` when the cache is enabled, call Google API and store the
-  result when it may be cached.
-
-  The cache is off by default. It is enabled with
-
-      config :ex_maps, :cache, enabled: true, ttl: :timer.minutes(10)
-
-  where `:enabled` is a boolean (default `false`) and `:ttl` the lifetime of an entry in
-  milliseconds, a positive integer (default `600_000`). A per-call `ttl:` option, also a
-  positive integer in milliseconds, overrides the configured `:ttl` and is honored only
-  when the cache is enabled.
-
-  The cache key is `{service, params}` with the normalized query parameters returned by
-  `ExMaps.Request.build/3`, so option order, execution options (`:timeout`,
-  `:max_concurrency`, `:ttl`) and unknown option keys never create separate entries. Only
-  decoded maps whose top-level `"status"` is `"OK"` are stored; errors and other statuses
-  are never cached.
-
-  | Invalid value | Element, no request sent |
-  |---|---|
-  | per-call `ttl:` (checked even when the cache is disabled) | `{:error, {:invalid_option, :ttl}}` |
-  | `config :ex_maps, :cache` that is not a keyword list | `{:error, {:invalid_config, :cache}}` |
-  | `:enabled` or `:ttl` in that config | `{:error, {:invalid_config, {:cache, key}}}` |
-  """
+  @moduledoc false
   alias ExMaps.{Api, Cache, Request}
 
   @default_ttl :timer.minutes(10)
@@ -37,6 +12,12 @@ defmodule ExMaps.Worker do
   Invalid cache settings or an invalid item return `{:error, reason}` without sending a
   request or touching the cache. Otherwise the cached result is returned when the cache is
   enabled and holds one, or the request is sent to Google API.
+
+  The cache (`config :ex_maps, :cache, enabled: boolean, ttl: ms`, default off and
+  `600_000`) is keyed by `{service, params}`, so option order, execution options and unknown
+  keys never create separate entries. Only maps whose `"status"` is `"OK"` are stored. An
+  invalid per-call `ttl:` returns `{:error, {:invalid_option, :ttl}}` even when the cache is
+  off; an invalid config returns `{:error, {:invalid_config, :cache | {:cache, key}}}`.
   """
   @spec get_results(Request.service(), map(), keyword()) :: result()
   def get_results(service, coordinates, options) do

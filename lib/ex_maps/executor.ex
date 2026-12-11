@@ -1,25 +1,5 @@
 defmodule ExMaps.Executor do
-  @moduledoc """
-  Runs one function per item in supervised tasks started from the calling process.
-
-  Tasks run under `ExMaps.TaskSupervisor` and are not linked to the caller, so a crashing
-  item cannot take the caller down. Results keep the input order. When the caller exits,
-  its running tasks are killed and no further items are started.
-
-  Options (per call, falling back to `config :ex_maps, ...`):
-
-    * `:max_concurrency` - items running at the same time within one call, default `10`
-    * `:timeout` - milliseconds one item may run before it is killed, default `15_000`
-
-  Both must be positive integers. Other keys are ignored.
-
-  | Item outcome | Element |
-  |---|---|
-  | `fun` returns `result` | `result` |
-  | runs longer than `:timeout` | `{:error, :timeout}` |
-  | raises or exits | `{:error, :worker_crashed}` |
-  | invalid `:max_concurrency` or `:timeout` | `{:error, {:invalid_option, key}}` for every item, `fun` is never called |
-  """
+  @moduledoc false
 
   @defaults [max_concurrency: 10, timeout: 15_000]
 
@@ -28,6 +8,17 @@ defmodule ExMaps.Executor do
 
   @doc """
   Applies `fun` to every item concurrently and returns the results in input order.
+
+  Tasks run under `ExMaps.TaskSupervisor` unlinked from the caller and are killed when the
+  caller exits. `:max_concurrency` (default `10`) and `:timeout` (milliseconds per item,
+  default `15_000`) fall back to `config :ex_maps`; other keys are ignored.
+
+  | Item outcome | Element |
+  |---|---|
+  | `fun` returns `result` | `result` |
+  | runs longer than `:timeout` | `{:error, :timeout}` |
+  | raises or exits | `{:error, :worker_crashed}` |
+  | invalid `:max_concurrency` or `:timeout` | `{:error, {:invalid_option, key}}` for every item, `fun` is never called |
 
   ## Examples
 

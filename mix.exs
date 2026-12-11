@@ -6,7 +6,7 @@ defmodule ExMaps.MixProject do
     [
       app: :ex_maps,
       name: "ExMaps",
-      version: "1.1.3",
+      version: "1.2.0",
       elixir: "~> 1.17",
       description: "Google Maps Directions and Distance Matrix (Legacy) API client",
       source_url: @github_url,
@@ -26,7 +26,8 @@ defmodule ExMaps.MixProject do
       deps: deps(),
       docs: [
         main: "readme",
-        extras: ["README.md", "CHANGELOG.md"]
+        extras: ["README.md", "CHANGELOG.md"],
+        skip_undefined_reference_warnings_on: ["CHANGELOG.md"]
       ]
     ]
   end

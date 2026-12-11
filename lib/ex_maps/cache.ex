@@ -1,10 +1,16 @@
 defmodule ExMaps.Cache do
   @moduledoc """
-  Local Nebulex cache for successful legacy responses, used only when
-  `config :ex_maps, :cache, enabled: true` (see `ExMaps.Worker`).
+  Local Nebulex cache for successful (`"status" => "OK"`) responses, used only when
+  `config :ex_maps, :cache, enabled: true`. The cache is started with the `:ex_maps`
+  application whether or not it is enabled.
 
-  `init/1` adds `gc_interval: :timer.hours(1)` and `max_size: 10_000` unless
-  `config :ex_maps, ExMaps.Cache` sets them, so entries are bounded even without host config.
+  Entries are bounded even without host config: `init/1` adds `gc_interval: :timer.hours(1)`
+  and `max_size: 10_000` (both Nebulex local adapter options) unless the host sets them:
+
+      config :ex_maps, ExMaps.Cache, gc_interval: :timer.minutes(30), max_size: 1_000
+
+  Entries can be removed with the Nebulex functions of this module, for example
+  `ExMaps.Cache.delete_all()`.
   """
   use Nebulex.Cache,
     otp_app: :ex_maps,
