@@ -62,10 +62,8 @@ defmodule ExMaps.Routes do
   [Routes API usage and billing](https://developers.google.com/maps/documentation/routes/usage-and-billing).
   """
 
-  alias ExMaps.{Error, Executor, HTTP}
+  alias ExMaps.{Error, Execution, HTTP}
   alias ExMaps.Routes.{Request, Response}
-
-  @default_timeout 15_000
 
   @typedoc """
   A `compute_routes/2` request.
@@ -216,9 +214,9 @@ defmodule ExMaps.Routes do
   """
   @spec compute_routes(routes_request(), [routes_option()]) :: {:ok, map()} | {:error, Error.t()}
   def compute_routes(request, opts \\ []) do
-    with {:ok, timeout_option, builder_opts} <- split_timeout(opts),
+    with {:ok, %{timeout: timeout_option}, builder_opts} <- Execution.split(opts, [:timeout]),
          {:ok, built} <- Request.compute_routes(request, builder_opts),
-         {:ok, timeout} <- effective_timeout(timeout_option) do
+         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option) do
       run(built, timeout, &Response.routes/1)
     end
   end
@@ -272,67 +270,22 @@ defmodule ExMaps.Routes do
   @spec compute_route_matrix(matrix_request(), [matrix_option()]) ::
           {:ok, [element()]} | {:error, Error.t()}
   def compute_route_matrix(request, opts \\ []) do
-    with {:ok, timeout_option, builder_opts} <- split_timeout(opts),
+    with {:ok, %{timeout: timeout_option}, builder_opts} <- Execution.split(opts, [:timeout]),
          {:ok, built} <- Request.compute_route_matrix(request, builder_opts),
-         {:ok, timeout} <- effective_timeout(timeout_option) do
+         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option) do
       run(built, timeout, &Response.matrix/1)
     end
   end
 
-  defp split_timeout(opts) do
-    if Keyword.keyword?(opts),
-      do: opts |> Keyword.get_values(:timeout) |> timeout_option(Keyword.delete(opts, :timeout)),
-      else: {:ok, :config, opts}
-  end
-
-  defp timeout_option([], opts), do: {:ok, :config, opts}
-
-  defp timeout_option([timeout], opts) when is_integer(timeout) and timeout > 0,
-    do: {:ok, timeout, opts}
-
-  defp timeout_option([_timeout], _opts),
-    do: invalid_timeout_option("invalid value for option :timeout")
-
-  defp timeout_option(_timeouts, _opts),
-    do: invalid_timeout_option("option :timeout is given more than once")
-
-  defp invalid_timeout_option(message),
-    do:
-      {:error,
-       %Error{reason: :invalid_input, details: {:invalid_option, :timeout}, message: message}}
-
-  defp effective_timeout(:config),
-    do: :ex_maps |> Application.get_env(:timeout, @default_timeout) |> configured_timeout()
-
-  defp effective_timeout(timeout), do: {:ok, timeout}
-
-  defp configured_timeout(timeout) when is_integer(timeout) and timeout > 0, do: {:ok, timeout}
-
-  defp configured_timeout(_timeout),
-    do:
-      {:error,
-       %Error{
-         reason: :invalid_config,
-         details: {:invalid_config, :timeout},
-         message: "config :ex_maps, :timeout must be a positive integer"
-       }}
-
   # The item is an atom so a crash report never prints the request; it lives in the closure.
   defp run(%{path: path, body: body, field_mask: field_mask}, timeout, classify) do
-    Executor.run(
-      [:request],
-      fn :request -> classify.(HTTP.post_json(path, body, field_mask)) end,
-      max_concurrency: 1,
-      timeout: timeout
+    hd(
+      Execution.run(
+        [:request],
+        fn :request -> classify.(HTTP.post_json(path, body, field_mask)) end,
+        1,
+        timeout
+      )
     )
-    |> call_result(timeout)
   end
-
-  defp call_result([{:error, :timeout}], timeout),
-    do: {:error, %Error{reason: :timeout, message: "no response within #{timeout} ms"}}
-
-  defp call_result([{:error, :worker_crashed}], _timeout),
-    do: {:error, %Error{reason: :worker_crashed, message: "the request process crashed"}}
-
-  defp call_result([result], _timeout), do: result
 end

@@ -42,6 +42,8 @@
 - Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response
   field mask for `computeRoutes` and `computeRouteMatrix`, with local validation of Google's
   documented option rules and limits
+- Internal `ExMaps.ResponseErrors` and `ExMaps.Execution` shared by the Routes and legacy
+  functions; pure legacy response classifier
 
 ## 1.2.0 - 2026-12-11
 

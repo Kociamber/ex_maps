@@ -1,6 +1,6 @@
 defmodule ExMaps.Error do
   @moduledoc """
-  The error returned by the Routes API functions as `{:error, %ExMaps.Error{}}`.
+  The error returned by every ExMaps function as `{:error, %ExMaps.Error{}}`.
 
   It is an exception, so it can also be raised, and `Exception.message/1` returns `:message`.
 
@@ -12,25 +12,33 @@ defmodule ExMaps.Error do
     * `:message` - a human-readable description; it names option keys, enum values and counts,
       never waypoint values such as addresses
     * `:http_status` - the HTTP status of the response that caused the error, otherwise `nil`;
-      it is also set for an HTTP 200 response with an unusable body
-    * `:google_status` - `error.status` from Google's error body, for example
-      `"PERMISSION_DENIED"`, otherwise `nil`
+      it is also set for an HTTP 200 response with an unusable body, and is `200` for an error
+      `"status"` in a legacy response body
+    * `:google_status` - `error.status` from a Routes error body, for example
+      `"PERMISSION_DENIED"`, or the `"status"` of a legacy response body, for example
+      `"REQUEST_DENIED"`, otherwise `nil`
   """
 
   @typedoc """
   The error category:
 
     * `:invalid_input` - the request or the options were rejected locally; nothing was sent
-    * `:invalid_config` - `config :ex_maps, :api_key` or `:timeout` is invalid; nothing was sent
+    * `:invalid_config` - `config :ex_maps, :api_key`, `:timeout` or `:max_concurrency` is
+      invalid; nothing was sent
     * `:missing_api_key` - no API key is configured; nothing was sent
-    * `:bad_request` - Google answered HTTP 400
+    * `:bad_request` - Google answered HTTP 400, or a legacy body status `"INVALID_REQUEST"`,
+      `"MAX_WAYPOINTS_EXCEEDED"`, `"MAX_ROUTE_LENGTH_EXCEEDED"`, `"MAX_ELEMENTS_EXCEEDED"` or
+      `"MAX_DIMENSIONS_EXCEEDED"`
     * `:unauthenticated` - Google answered HTTP 401
-    * `:permission_denied` - Google answered HTTP 403, for example a missing key or a disabled API
-    * `:not_found` - Google answered HTTP 404
-    * `:rate_limited` - Google answered HTTP 429
-    * `:server_error` - Google answered HTTP 500 or above
+    * `:permission_denied` - Google answered HTTP 403, for example a missing key or a disabled API,
+      or a legacy body status `"REQUEST_DENIED"` or `"OVER_DAILY_LIMIT"`
+    * `:not_found` - Google answered HTTP 404, or a legacy body status `"NOT_FOUND"`
+    * `:rate_limited` - Google answered HTTP 429, or a legacy body status `"OVER_QUERY_LIMIT"`
+    * `:server_error` - Google answered HTTP 500 or above, or a legacy body status
+      `"UNKNOWN_ERROR"`
     * `:unexpected_status` - Google answered any other status that is not 200, including 3xx,
-      or reported an error without an HTTP code inside a 200 response
+      reported an error without an HTTP code inside a 200 response, or an unknown legacy body
+      status
     * `:invalid_response` - an HTTP 200 response whose body is not JSON or has the wrong shape
     * `:transport` - the connection failed, the Finch pool of the Google host (`:max_connections`
       per host) had no free connection within `:connect_timeout`, or Google did not answer within
@@ -77,8 +85,9 @@ defmodule ExMaps.Error do
       (`:transport`)
     * `:invalid_json` - the HTTP 200 body is not JSON (`:invalid_response`)
     * `:unexpected_body` - the HTTP 200 body is JSON of the wrong shape (`:invalid_response`)
-    * a list of maps - `error.details` from Google's error body as returned, `[]` when absent;
-      `nil` when the body is not a Google error
+    * a list of maps - `error.details` from a Routes error body as returned, `[]` when absent,
+      or the `"geocoded_waypoints"` of a legacy `"NOT_FOUND"` body, `[]` for other legacy body
+      statuses; `nil` when the body is not a Google error
   """
   @type details ::
           {:invalid_request,
@@ -90,7 +99,7 @@ defmodule ExMaps.Error do
           | {:invalid_option, atom()}
           | {:incompatible_option, atom()}
           | {:limit_exceeded, :intermediates | :elements | :address_or_place_id_waypoints}
-          | {:invalid_config, :api_key | :timeout}
+          | {:invalid_config, :api_key | :timeout | :max_concurrency}
           | {:transport, atom()}
           | :invalid_json
           | :unexpected_body
