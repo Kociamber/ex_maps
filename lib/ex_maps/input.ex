@@ -151,4 +151,15 @@ defmodule ExMaps.Input do
 
   defp message({:invalid_request, :expected_place_id}),
     do: "expected a place ID of letters, digits, _ and -"
+
+  defp message({:invalid_request, :expected_locations}),
+    do: "expected a non-empty list of {latitude, longitude} pairs or {:polyline, encoded}"
+
+  defp message({:invalid_request, :expected_path}),
+    do: "expected a list of at least 2 {latitude, longitude} pairs or {:polyline, encoded}"
+
+  defp message({:invalid_request, :invalid_samples}),
+    do: "samples must be an integer within 1..512"
+
+  defp message({:limit_exceeded, :locations}), do: "at most 512 locations"
 end

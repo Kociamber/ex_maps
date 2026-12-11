@@ -21,6 +21,8 @@
   `https://places.googleapis.com`)
 - `ExMaps.Geocoding.geocode/2`, `reverse_geocode/2`, `geocode_place/2` (Geocoding API);
   `ZERO_RESULTS` is `{:ok, map}`
+- `ExMaps.Elevation.elevation/2` and `elevation_along_path/3` (Elevation API, up to 512 points
+  per request)
 
 ### Changed
 

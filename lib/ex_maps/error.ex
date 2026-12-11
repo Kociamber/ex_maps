@@ -78,6 +78,12 @@ defmodule ExMaps.Error do
       `{latitude, longitude}` pair of numbers
     * `{:invalid_request, :expected_place_id}` - the place ID is not a non-empty string of
       letters, digits, `_` and `-`
+    * `{:invalid_request, :expected_locations}` - the elevation locations are not a non-empty
+      list of `{latitude, longitude}` pairs or `{:polyline, encoded}`
+    * `{:invalid_request, :expected_path}` - the elevation path is not a list of at least 2
+      `{latitude, longitude}` pairs or `{:polyline, encoded}`
+    * `{:invalid_request, :invalid_samples}` - the elevation samples are not an integer within
+      1..512
     * `{:unknown_option, key}` - the function does not support `key`
     * `{:invalid_option, key}` - the value of `key` is invalid or `key` is given more than once
     * `{:incompatible_option, key}` - the value of `key` is valid but not with the other options
@@ -103,11 +109,15 @@ defmodule ExMaps.Error do
            | :invalid_coordinates
            | :expected_address_or_components
            | :expected_location
-           | :expected_place_id}
+           | :expected_place_id
+           | :expected_locations
+           | :expected_path
+           | :invalid_samples}
           | {:unknown_option, atom()}
           | {:invalid_option, atom()}
           | {:incompatible_option, atom()}
-          | {:limit_exceeded, :intermediates | :elements | :address_or_place_id_waypoints}
+          | {:limit_exceeded,
+             :intermediates | :elements | :address_or_place_id_waypoints | :locations}
           | {:invalid_config, :api_key | :timeout | :max_concurrency}
           | {:transport, atom()}
           | :invalid_json
