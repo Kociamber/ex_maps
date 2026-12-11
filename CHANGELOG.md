@@ -24,6 +24,9 @@
 - `ExMaps.Elevation.elevation/2` and `elevation_along_path/3` (Elevation API, up to 512 points
   per request)
 - `ExMaps.TimeZone.time_zone/2` (Time Zone API; `:timestamp` defaults to now)
+- `ExMaps.Places` for Places API (New): `text_search/2`, `nearby_search/3`, `place_details/2`,
+  `autocomplete/2` (session tokens, `new_session_token/0`), `photo_media/2`; the cheapest field
+  mask by default, `fields:` to choose
 
 ### Changed
 
