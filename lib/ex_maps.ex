@@ -100,13 +100,22 @@ defmodule ExMaps do
     * `:protocol` - ignored.
 
   Invalid options return `{:error, %ExMaps.Error{reason: :invalid_input}}` and no request is
-  sent: for every item when the options are not a keyword list
-  (`{:invalid_request, :expected_keyword_options}`) or `:max_concurrency` or `:timeout` is not a
-  positive integer or is given more than once (`{:invalid_option, key}`); otherwise for every
-  item with a valid shape, with `{:unknown_option, key}` for an unsupported key and
-  `{:invalid_option, key}` for an invalid value. An invalid `config :ex_maps, :max_concurrency`
-  or `:timeout` returns `{:error, %ExMaps.Error{reason: :invalid_config}}` with
-  `{:invalid_config, key}` for every item.
+  sent. The checks run in this order, and the first that fails decides the result:
+
+    1. Options that are not a list: every item returns
+       `{:invalid_request, :expected_keyword_options}`.
+    2. In a keyword list, `:max_concurrency` or `:timeout` that is not a positive integer or is
+       given more than once: every item returns `{:invalid_option, key}`.
+    3. An invalid `config :ex_maps, :max_concurrency` or `:timeout`: every item returns
+       `{:error, %ExMaps.Error{reason: :invalid_config}}` with `{:invalid_config, key}`.
+    4. Each item on its own: a malformed item returns its shape error; a well-shaped item
+       returns `{:invalid_request, :expected_keyword_options}` when the options are a list but
+       not a keyword list, `{:unknown_option, key}` for an unsupported key and
+       `{:invalid_option, key}` for an invalid value.
+
+  For example, `get_directions([valid_item, %{bad: 1}], [1])` returns
+  `{:invalid_request, :expected_keyword_options}` for the first item and
+  `{:invalid_request, :expected_origin_and_destination}` for the second.
   """
   @type option ::
           {:mode, mode()}
@@ -175,12 +184,9 @@ defmodule ExMaps do
   defp run(service, coordinates, options) do
     case execution(options) do
       {:ok, max_concurrency, timeout, request_options} ->
-        items = List.to_tuple(coordinates)
-
-        # Items are indices so a crash report never prints a request.
-        Execution.run(
-          Enum.to_list(0..(tuple_size(items) - 1)),
-          &Worker.get_results(service, elem(items, &1), request_options),
+        Execution.run_indexed(
+          coordinates,
+          &Worker.get_results(service, &1, request_options),
           max_concurrency,
           timeout
         )

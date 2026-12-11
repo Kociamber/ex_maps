@@ -94,6 +94,7 @@ defmodule ExMaps.LegacyResultsTest do
                  ExMaps.get_directions([%{origin: "SECRET_PLACE", destination: "B"}])
       end)
 
+    assert log =~ "ArgumentError"
     refute log =~ "SECRET_PLACE"
     refute log =~ @key
     refute_received :called

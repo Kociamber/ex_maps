@@ -11,14 +11,7 @@ defmodule ExMaps.ResponseErrors do
   `"Google returned HTTP <status>"`. The body itself is never part of the error.
   """
   @spec failure(HTTP.response()) :: {:error, Error.t()}
-  def failure({:ok, status, body}),
-    do:
-      google_error(
-        status_reason(status),
-        status,
-        JSON.decode(body),
-        "Google returned HTTP #{status}"
-      )
+  def failure({:ok, status, body}), do: http_error(status, JSON.decode(body))
 
   def failure({:error, :missing_api_key}),
     do:
@@ -40,6 +33,14 @@ defmodule ExMaps.ResponseErrors do
   def failure({:error, reason}) when is_atom(reason), do: transport(reason)
   def failure({:error, {reason, _rest}}) when is_atom(reason), do: transport(reason)
   def failure({:error, _reason}), do: transport(:unknown)
+
+  @doc """
+  Like `failure/1` for a response with HTTP `status` whose body is already `decoded` with
+  `JSON.decode/1`.
+  """
+  @spec http_error(non_neg_integer(), {:ok, term()} | {:error, term()}) :: {:error, Error.t()}
+  def http_error(status, decoded),
+    do: google_error(status_reason(status), status, decoded, "Google returned HTTP #{status}")
 
   @doc """
   Maps an HTTP status other than 200 to an `t:ExMaps.Error.reason/0`.
@@ -73,6 +74,16 @@ defmodule ExMaps.ResponseErrors do
   end
 
   @doc """
+  Classifies the result of a call whose HTTP 200 body is a JSON object.
+
+  HTTP 200 with a JSON object is `{:ok, map}`; any other 200 body is `invalid_json/0` or
+  `unexpected_body/1`, and anything else is `failure/1`. The body is never part of an error.
+  """
+  @spec json_object(HTTP.response()) :: {:ok, map()} | {:error, Error.t()}
+  def json_object({:ok, 200, body}), do: body |> JSON.decode() |> object_body()
+  def json_object(response), do: failure(response)
+
+  @doc """
   The error for an HTTP 200 body that is not JSON.
   """
   @spec invalid_json() :: {:error, Error.t()}
@@ -99,6 +110,13 @@ defmodule ExMaps.ResponseErrors do
        message: message
      }}
   end
+
+  defp object_body({:ok, object}) when is_map(object), do: {:ok, object}
+
+  defp object_body({:ok, _other}),
+    do: unexpected_body("the response body is not a JSON object")
+
+  defp object_body({:error, _reason}), do: invalid_json()
 
   defp transport(reason),
     do:

@@ -1,7 +1,7 @@
 defmodule ExMaps.Routes.Request do
   @moduledoc false
 
-  alias ExMaps.Error
+  alias ExMaps.{Error, Input}
 
   @type routes_request :: %{origin: ExMaps.waypoint(), destination: ExMaps.waypoint()}
   @type matrix_request :: %{
@@ -157,7 +157,7 @@ defmodule ExMaps.Routes.Request do
   """
   @spec compute_routes(term(), term()) :: {:ok, built()} | {:error, Error.t()}
   def compute_routes(request, opts) do
-    with :ok <- check_options(opts, @routes_keys),
+    with :ok <- Input.check_options(opts, @routes_keys),
          {:ok, origin, destination} <- routes_waypoints(request),
          {:ok, values} <- option_values(opts, @routes_keys),
          :ok <- check_rules(opts, @routes_rules),
@@ -204,7 +204,7 @@ defmodule ExMaps.Routes.Request do
   """
   @spec compute_route_matrix(term(), term()) :: {:ok, built()} | {:error, Error.t()}
   def compute_route_matrix(request, opts) do
-    with :ok <- check_options(opts, @matrix_keys),
+    with :ok <- Input.check_options(opts, @matrix_keys),
          {:ok, origins, destinations} <- matrix_waypoints(request),
          {:ok, values} <- option_values(opts, @matrix_keys),
          :ok <- check_rules(opts, @matrix_rules),
@@ -219,44 +219,6 @@ defmodule ExMaps.Routes.Request do
     end
   end
 
-  defp check_options(opts, allowed) do
-    with :ok <- check_keyword(opts),
-         :ok <- check_known(opts, allowed) do
-      check_unique(opts)
-    end
-  end
-
-  defp check_keyword(opts) do
-    if Keyword.keyword?(opts),
-      do: :ok,
-      else: error({:invalid_request, :expected_keyword_options})
-  end
-
-  defp check_known(opts, allowed) do
-    case Enum.reject(Keyword.keys(opts), &(&1 in allowed)) do
-      [] -> :ok
-      [key | _keys] -> error({:unknown_option, key})
-    end
-  end
-
-  defp check_unique(opts) do
-    case first_duplicate(Keyword.keys(opts), %{}) do
-      :none ->
-        :ok
-
-      {:duplicate, key} ->
-        error({:invalid_option, key}, "option #{inspect(key)} is given more than once")
-    end
-  end
-
-  defp first_duplicate([], _seen), do: :none
-
-  defp first_duplicate([key | keys], seen) do
-    if Map.has_key?(seen, key),
-      do: {:duplicate, key},
-      else: first_duplicate(keys, Map.put(seen, key, true))
-  end
-
   defp routes_waypoints(%{origin: origin, destination: destination} = request)
        when map_size(request) == 2 do
     shape = {:invalid_request, :expected_origin_and_destination}
@@ -268,7 +230,7 @@ defmodule ExMaps.Routes.Request do
   end
 
   defp routes_waypoints(_request),
-    do: error({:invalid_request, :expected_origin_and_destination})
+    do: Input.error({:invalid_request, :expected_origin_and_destination})
 
   defp matrix_waypoints(
          %{origins: [_ | _] = origins, destinations: [_ | _] = destinations} = request
@@ -283,22 +245,19 @@ defmodule ExMaps.Routes.Request do
   end
 
   defp matrix_waypoints(_request),
-    do: error({:invalid_request, :expected_origins_and_destinations})
+    do: Input.error({:invalid_request, :expected_origins_and_destinations})
 
   defp waypoint_json(address) when is_binary(address) do
-    with {:ok, text} <- text_json(address), do: {:ok, %{"address" => text}}
+    with {:ok, text} <- Input.text(address), do: {:ok, %{"address" => text}}
   end
 
-  defp waypoint_json({lat, lng})
-       when is_number(lat) and is_number(lng) and lat >= -90 and lat <= 90 and lng >= -180 and
-              lng <= 180,
-       do: {:ok, %{"location" => %{"latLng" => %{"latitude" => lat, "longitude" => lng}}}}
-
-  defp waypoint_json({lat, lng}) when is_number(lat) and is_number(lng),
-    do: error({:invalid_request, :invalid_coordinates})
+  defp waypoint_json({_lat, _lng} = lat_lng) do
+    with {:ok, {lat, lng}} <- Input.lat_lng(lat_lng),
+         do: {:ok, %{"location" => %{"latLng" => %{"latitude" => lat, "longitude" => lng}}}}
+  end
 
   defp waypoint_json(%{place_id: place_id} = waypoint) when map_size(waypoint) == 1 do
-    with {:ok, text} <- text_json(place_id), do: {:ok, %{"placeId" => text}}
+    with {:ok, text} <- Input.text(place_id), do: {:ok, %{"placeId" => text}}
   end
 
   defp waypoint_json(_waypoint), do: :error
@@ -336,8 +295,12 @@ defmodule ExMaps.Routes.Request do
   defp option_json(key, seconds) when key in @times and is_integer(seconds),
     do: time_json(seconds)
 
-  defp option_json(key, text) when key in @texts, do: text_json(text)
-  defp option_json(:fields, [_ | _] = fields), do: collect(fields, &field_json/1)
+  defp option_json(key, text) when key in @texts, do: Input.text(text)
+
+  defp option_json(:fields, fields) do
+    with {:ok, _mask} <- Input.field_mask(fields), do: {:ok, fields}
+  end
+
   defp option_json(_key, _value), do: :error
 
   defp enum_json(value, allowed) do
@@ -352,7 +315,7 @@ defmodule ExMaps.Routes.Request do
       else: :error
   end
 
-  defp unique_keys?(keyword), do: first_duplicate(Keyword.keys(keyword), %{}) == :none
+  defp unique_keys?(keyword), do: keyword |> Keyword.keys() |> then(&(Enum.uniq(&1) == &1))
 
   defp modifier_json({key, true}) when is_map_key(@modifiers, key),
     do: {:ok, {Map.fetch!(@modifiers, key), true}}
@@ -383,19 +346,6 @@ defmodule ExMaps.Routes.Request do
 
   defp time_json(_seconds), do: :error
 
-  # Non-UTF-8 binaries are rejected because JSON encoding would raise on them.
-  defp text_json(text) when is_binary(text) and text != "" do
-    if String.valid?(text), do: {:ok, text}, else: :error
-  end
-
-  defp text_json(_text), do: :error
-
-  defp field_json(path) when is_binary(path) do
-    if path =~ ~r/\A[A-Za-z0-9_.*]+\z/, do: {:ok, path}, else: :error
-  end
-
-  defp field_json(_path), do: :error
-
   defp nil_if_empty({:ok, []}), do: {:ok, nil}
   defp nil_if_empty(result), do: result
 
@@ -416,7 +366,7 @@ defmodule ExMaps.Routes.Request do
   defp first_violation(context, rules), do: Enum.find_value(rules, &violation(&1, context))
 
   defp incompatible(nil), do: :ok
-  defp incompatible({key, message}), do: error({:incompatible_option, key}, message)
+  defp incompatible({key, message}), do: Input.error({:incompatible_option, key}, message)
 
   defp violation(:routing_preference_mode, %{routing_preference: _, travel_mode: mode})
        when mode not in [:drive, :two_wheeler],
@@ -518,7 +468,7 @@ defmodule ExMaps.Routes.Request do
   defp check_limit(count, max, _limit, _message) when count <= max, do: :ok
 
   defp check_limit(count, _max, limit, message),
-    do: error({:limit_exceeded, limit}, "#{message}, got #{count}")
+    do: Input.error({:limit_exceeded, limit}, "#{message}, got #{count}")
 
   defp routes_body(origin, destination, values) do
     values
@@ -573,7 +523,7 @@ defmodule ExMaps.Routes.Request do
 
   defp normalize_path(path), do: path |> String.replace("_", "") |> String.downcase()
 
-  defp or_error(:error, details), do: error(details)
+  defp or_error(:error, details), do: Input.error(details)
   defp or_error(result, _details), do: result
 
   defp collect(items, fun), do: collect(items, fun, [])
@@ -588,24 +538,4 @@ defmodule ExMaps.Routes.Request do
   end
 
   defp collect(_improper_tail, _fun, _acc), do: :error
-
-  defp error(details), do: error(details, message(details))
-
-  defp error(details, message),
-    do: {:error, %Error{reason: :invalid_input, details: details, message: message}}
-
-  defp message({:unknown_option, key}), do: "unknown option #{inspect(key)}"
-  defp message({:invalid_option, key}), do: "invalid value for option #{inspect(key)}"
-
-  defp message({:invalid_request, :expected_keyword_options}),
-    do: "options must be a keyword list"
-
-  defp message({:invalid_request, :expected_origin_and_destination}),
-    do: "expected %{origin: waypoint, destination: waypoint}"
-
-  defp message({:invalid_request, :expected_origins_and_destinations}),
-    do: "expected %{origins: [waypoint, ...], destinations: [waypoint, ...]}"
-
-  defp message({:invalid_request, :invalid_coordinates}),
-    do: "latitude must be within -90..90 and longitude within -180..180"
 end

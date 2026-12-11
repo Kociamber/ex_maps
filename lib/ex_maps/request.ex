@@ -1,6 +1,8 @@
 defmodule ExMaps.Request do
   @moduledoc false
 
+  alias ExMaps.Input
+
   @type service :: :directions | :distance_matrix
   @type param :: {String.t(), String.t()}
   @type t :: %{path: String.t(), params: [param()]}
@@ -219,25 +221,12 @@ defmodule ExMaps.Request do
   defp encode_waypoint({lat, lng})
        when is_number(lat) and is_number(lng) and lat >= -90 and lat <= 90 and lng >= -180 and
               lng <= 180,
-       do: {:ok, format_number(lat) <> "," <> format_number(lng)}
+       do: {:ok, Input.format_number(lat) <> "," <> Input.format_number(lng)}
 
   defp encode_waypoint({lat, lng}) when is_number(lat) and is_number(lng),
     do: {:error, :invalid_coordinates}
 
   defp encode_waypoint(_waypoint), do: :error
-
-  defp format_number(number) when is_integer(number), do: Integer.to_string(number)
-
-  defp format_number(number) do
-    number
-    |> :erlang.float_to_binary(decimals: 7)
-    |> String.trim_trailing("0")
-    |> String.trim_trailing(".")
-    |> drop_negative_zero()
-  end
-
-  defp drop_negative_zero("-0"), do: "0"
-  defp drop_negative_zero(formatted), do: formatted
 
   defp collect(items, fun) do
     items

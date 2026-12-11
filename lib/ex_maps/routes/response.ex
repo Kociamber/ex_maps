@@ -12,8 +12,7 @@ defmodule ExMaps.Routes.Response do
   is `{:error, %ExMaps.Error{}}`. The response body is never part of a result.
   """
   @spec routes(HTTP.response()) :: {:ok, map()} | {:error, Error.t()}
-  def routes({:ok, 200, body}), do: body |> JSON.decode() |> routes_body()
-  def routes(response), do: ResponseErrors.failure(response)
+  defdelegate routes(response), to: ResponseErrors, as: :json_object
 
   @doc """
   Classifies the result of a `computeRouteMatrix` call.
@@ -26,13 +25,6 @@ defmodule ExMaps.Routes.Response do
   @spec matrix(HTTP.response()) :: {:ok, [map()]} | {:error, Error.t()}
   def matrix({:ok, 200, body}), do: body |> JSON.decode() |> matrix_body()
   def matrix(response), do: ResponseErrors.failure(response)
-
-  defp routes_body({:ok, route}) when is_map(route), do: {:ok, route}
-
-  defp routes_body({:ok, _other}),
-    do: ResponseErrors.unexpected_body("the response body is not a JSON object")
-
-  defp routes_body({:error, _reason}), do: ResponseErrors.invalid_json()
 
   defp matrix_body({:ok, elements}) when is_list(elements) do
     if Enum.all?(elements, &is_map/1),

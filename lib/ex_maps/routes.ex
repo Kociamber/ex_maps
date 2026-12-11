@@ -220,13 +220,8 @@ defmodule ExMaps.Routes do
 
   """
   @spec compute_routes(routes_request(), [routes_option()]) :: {:ok, map()} | {:error, Error.t()}
-  def compute_routes(request, opts \\ []) do
-    with {:ok, %{timeout: timeout_option}, builder_opts} <- Execution.split(opts, [:timeout]),
-         {:ok, built} <- Request.compute_routes(request, builder_opts),
-         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option) do
-      run(built, timeout, &Response.routes/1)
-    end
-  end
+  def compute_routes(request, opts \\ []),
+    do: Execution.call(opts, &Request.compute_routes(request, &1), &send_routes/1)
 
   @doc """
   Computes a route for every request in `requests`, one `computeRoutes` request each.
@@ -332,37 +327,32 @@ defmodule ExMaps.Routes do
   """
   @spec compute_route_matrix(matrix_request(), [matrix_option()]) ::
           {:ok, [element()]} | {:error, Error.t()}
-  def compute_route_matrix(request, opts \\ []) do
-    with {:ok, %{timeout: timeout_option}, builder_opts} <- Execution.split(opts, [:timeout]),
-         {:ok, built} <- Request.compute_route_matrix(request, builder_opts),
-         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option) do
-      run(built, timeout, &Response.matrix/1)
-    end
-  end
-
-  # The item is an atom so a crash report never prints the request; it lives in the closure.
-  defp run(built, timeout, classify),
-    do: hd(Execution.run([:request], fn :request -> post(built, classify) end, 1, timeout))
+  def compute_route_matrix(request, opts \\ []),
+    do: Execution.call(opts, &Request.compute_route_matrix(request, &1), &send_matrix/1)
 
   defp run_batch(built, %{timeout: timeout_option, max_concurrency: max_concurrency_option}) do
     with {:ok, timeout} <- Execution.resolve(:timeout, timeout_option),
          {:ok, max_concurrency} <- Execution.resolve(:max_concurrency, max_concurrency_option) do
-      built_by_index = List.to_tuple(built)
+      sent =
+        Execution.run_indexed(
+          for({:ok, request} <- built, do: request),
+          &send_routes/1,
+          max_concurrency,
+          timeout
+        )
 
-      # Items are indices so a crash report never prints a request.
-      Execution.run(
-        Enum.to_list(0..(tuple_size(built_by_index) - 1)),
-        &send_routes(elem(built_by_index, &1)),
-        max_concurrency,
-        timeout
-      )
+      {results, []} = Enum.map_reduce(built, sent, &merge_sent/2)
+      results
     else
       config_error -> Enum.map(built, &builder_error(&1, config_error))
     end
   end
 
-  defp send_routes({:ok, built}), do: post(built, &Response.routes/1)
-  defp send_routes(builder_error), do: builder_error
+  defp send_routes(request), do: post(request, &Response.routes/1)
+  defp send_matrix(request), do: post(request, &Response.matrix/1)
+
+  defp merge_sent({:ok, _built}, [result | sent]), do: {result, sent}
+  defp merge_sent(builder_error, sent), do: {builder_error, sent}
 
   defp builder_error({:ok, _built}, config_error), do: config_error
   defp builder_error(builder_error, _config_error), do: builder_error

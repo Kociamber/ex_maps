@@ -14,7 +14,7 @@
   concurrency (`:max_concurrency`, default 10), a per-request `:timeout` and results in input
   order; a failure affects only its own element
 - `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
-  `google_status`) returned by the Routes API functions
+  `google_status`) returned by every ExMaps function, legacy and Routes API
 - `config :ex_maps, :routes_base_url` (testing or proxy aid; default
   `https://routes.googleapis.com`)
 
@@ -63,6 +63,7 @@
   documented option rules and limits
 - Internal `ExMaps.ResponseErrors` and `ExMaps.Execution` shared by the Routes and legacy
   functions; pure legacy response classifier
+- Shared input validation and single-call execution used by every API module
 
 ## 1.2.0 - 2026-12-11
 

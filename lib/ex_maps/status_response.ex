@@ -27,8 +27,8 @@ defmodule ExMaps.StatusResponse do
   def classify({:ok, 200, body}, ok_statuses),
     do: body |> JSON.decode() |> ok_body(ok_statuses)
 
-  def classify({:ok, http_status, body} = response, _ok_statuses),
-    do: body |> JSON.decode() |> error_body(http_status, response)
+  def classify({:ok, http_status, body}, _ok_statuses),
+    do: body |> JSON.decode() |> error_body(http_status)
 
   def classify(response, _ok_statuses), do: ResponseErrors.failure(response)
 
@@ -56,10 +56,10 @@ defmodule ExMaps.StatusResponse do
         details(status, decoded)
       )
 
-  defp error_body({:ok, %{"error" => error}}, _http_status, response) when is_map(error),
-    do: ResponseErrors.failure(response)
+  defp error_body({:ok, %{"error" => error}} = decoded, http_status) when is_map(error),
+    do: ResponseErrors.http_error(http_status, decoded)
 
-  defp error_body({:ok, %{"status" => status} = decoded}, http_status, _response)
+  defp error_body({:ok, %{"status" => status} = decoded}, http_status)
        when is_binary(status),
        do:
          status_error(
@@ -71,7 +71,7 @@ defmodule ExMaps.StatusResponse do
            []
          )
 
-  defp error_body(_decoded, _http_status, response), do: ResponseErrors.failure(response)
+  defp error_body(decoded, http_status), do: ResponseErrors.http_error(http_status, decoded)
 
   defp status_error(reason, http_status, status, decoded, fallback, details),
     do:
