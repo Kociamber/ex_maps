@@ -84,6 +84,14 @@ defmodule ExMaps.Error do
       `{latitude, longitude}` pairs or `{:polyline, encoded}`
     * `{:invalid_request, :invalid_samples}` - the elevation samples are not an integer within
       1..512
+    * `{:invalid_request, :expected_text}` - the Places text query or autocomplete input is not
+      a non-empty string
+    * `{:invalid_request, :expected_photo_name}` - the photo name is not
+      `places/PLACE_ID/photos/PHOTO_REFERENCE`
+    * `{:invalid_request, :expected_photo_size}` - neither `:max_width_px` nor `:max_height_px`
+      is given
+    * `{:invalid_request, :invalid_radius}` - the Nearby Search radius is not a number above 0
+      and at most 50000
     * `{:unknown_option, key}` - the function does not support `key`
     * `{:invalid_option, key}` - the value of `key` is invalid or `key` is given more than once
     * `{:incompatible_option, key}` - the value of `key` is valid but not with the other options
@@ -112,7 +120,11 @@ defmodule ExMaps.Error do
            | :expected_place_id
            | :expected_locations
            | :expected_path
-           | :invalid_samples}
+           | :invalid_samples
+           | :expected_text
+           | :expected_photo_name
+           | :expected_photo_size
+           | :invalid_radius}
           | {:unknown_option, atom()}
           | {:invalid_option, atom()}
           | {:incompatible_option, atom()}

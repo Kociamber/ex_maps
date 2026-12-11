@@ -161,5 +161,16 @@ defmodule ExMaps.Input do
   defp message({:invalid_request, :invalid_samples}),
     do: "samples must be an integer within 1..512"
 
+  defp message({:invalid_request, :expected_text}), do: "expected a non-empty string"
+
+  defp message({:invalid_request, :expected_photo_name}),
+    do: "expected a photo name places/PLACE_ID/photos/PHOTO_REFERENCE"
+
+  defp message({:invalid_request, :expected_photo_size}),
+    do: "expected max_width_px or max_height_px"
+
+  defp message({:invalid_request, :invalid_radius}),
+    do: "radius must be a number above 0 and at most 50000"
+
   defp message({:limit_exceeded, :locations}), do: "at most 512 locations"
 end
