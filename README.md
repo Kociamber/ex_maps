@@ -36,11 +36,12 @@ If you are using this application as a dependency in your project, add the follo
 
 ```elixir
 config :ex_maps, api_key: System.get_env("MAPS_API_KEY")
+```
 
-config :ex_maps, ExMaps.Cache,
-  adapter: Nebulex.Adapters.Local,
-  n_shards: 2,
-  gc_interval: 3600
+Responses are not cached by default. To cache successful (`"status" => "OK"`) responses, opt in with a finite time-to-live in milliseconds (a per-call `ttl:` option overrides it):
+
+```elixir
+config :ex_maps, :cache, enabled: true, ttl: :timer.minutes(10)
 ```
 
 You are now ready to go!

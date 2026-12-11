@@ -34,9 +34,9 @@ defmodule ExMaps do
   @type destinations :: String.t() | {float, float} | %{place_id: String.t()}
 
   @typedoc """
-  Time-to-live for cached results.
+  Time-to-live for cached results in milliseconds.
   """
-  @type ttl :: integer()
+  @type ttl :: pos_integer()
 
   @typedoc """
   Required parameters for directions API request.
@@ -67,8 +67,10 @@ defmodule ExMaps do
     `config :ex_maps, :max_concurrency` or `10`.
   * `timeout` - Milliseconds one item may take; a slower item returns `{:error, :timeout}`.
     Defaults to `config :ex_maps, :timeout` or `15_000`.
+  * `ttl` - Milliseconds a successful result stays cached; used only when the cache is enabled
+    with `config :ex_maps, :cache, enabled: true` (see `ExMaps.Worker`).
 
-  `max_concurrency` and `timeout` must be positive integers; otherwise every item returns
+  `max_concurrency`, `timeout` and `ttl` must be positive integers; otherwise every item returns
   `{:error, {:invalid_option, key}}` and no request is sent.
   """
   @type mode :: :driving | :walking | :bicycling | :transit
@@ -104,9 +106,9 @@ defmodule ExMaps do
   @doc """
   Returns calculated directions between provided locations.
 
-  Checks whether the directions with the same set of options have already been calculated
-  and cached. If not, it calls the Google API, fetches the result, saves it in
-  cache, and returns it.
+  Calls the Google API for every entry. When the cache is enabled
+  (`config :ex_maps, :cache, enabled: true`), a cached `"OK"` result for the same request
+  is returned instead and new `"OK"` results are cached (see `ExMaps.Worker`).
 
   ## Examples
 
@@ -122,9 +124,9 @@ defmodule ExMaps do
   @doc """
   Returns travel distance and time for a matrix of origins and destinations.
 
-  Checks whether the matrix with the same set of options has already been requested
-  and cached. If not, it calls the Google API, fetches the result, saves it in
-  cache, and returns it.
+  Calls the Google API for every entry. When the cache is enabled
+  (`config :ex_maps, :cache, enabled: true`), a cached `"OK"` result for the same request
+  is returned instead and new `"OK"` results are cached (see `ExMaps.Worker`).
 
   ## Examples
 

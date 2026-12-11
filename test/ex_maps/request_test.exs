@@ -232,7 +232,7 @@ defmodule ExMaps.RequestWireTest do
              {:error, :unsupported_output_format}
            ]
 
-    assert ExMaps.Cache.get({%{origin: "A", destination: "B"}, [output_format: :xml]}) == nil
+    assert ExMaps.Cache.count_all() == 0
     assert_received {:fake_google_request, _conn}
     refute_received {:fake_google_request, _conn}
   end

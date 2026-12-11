@@ -54,6 +54,18 @@
       `ExMaps.MainCoordinator`: no coordinator processes are started, `start_link/1` returns
       `:ignore` and `spawn_workers/2` behaves like `ExMaps.get_directions/2` /
       `ExMaps.get_distance_matrix/2`
+    - Changed: the response cache is off by default; opt in with
+      `config :ex_maps, :cache, enabled: true, ttl: ms` (default ttl 600,000 ms). The per-call
+      `ttl:` option (ms) applies only when it is enabled; values other than positive integers
+      (including `:infinity`) return `{:error, {:invalid_option, :ttl}}` with no request, and an
+      invalid `:cache` config returns `{:error, {:invalid_config, ...}}`
+    - Errors and bodies whose `"status"` is not `"OK"` are never cached, so a transient failure or a
+      denied key no longer sticks until restart
+    - The cache key is the service plus the normalized request parameters: option order,
+      `:timeout`, `:max_concurrency`, `:ttl` and unknown keys no longer create separate entries
+    - `ExMaps.Cache` defaults to `gc_interval: :timer.hours(1)` and `max_size: 10_000` unless
+      `config :ex_maps, ExMaps.Cache` sets them; the README's former `gc_interval: 3600` meant 3.6 s
+      in Nebulex 2 and has been removed
 
 ### 1.0.0 - 30-08-2018
 ### Added
