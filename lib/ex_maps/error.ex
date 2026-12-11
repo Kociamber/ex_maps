@@ -40,9 +40,9 @@ defmodule ExMaps.Error do
       reported an error without an HTTP code inside a 200 response, or an unknown legacy body
       status
     * `:invalid_response` - an HTTP 200 response whose body is not JSON or has the wrong shape
-    * `:transport` - the connection failed, the Finch pool of the Google host (`:max_connections`
-      per host) had no free connection within `:connect_timeout`, or Google did not answer within
-      `:recv_timeout`
+    * `:transport` - the connection failed, the Finch pool of the Google host (one pool of
+      `:max_connections` per host: maps, routes, places) had no free connection within
+      `:connect_timeout`, or Google did not answer within `:recv_timeout`
     * `:timeout` - the call did not finish within the ExMaps `:timeout`
     * `:worker_crashed` - the process running the request crashed
   """

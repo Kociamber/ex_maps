@@ -1,7 +1,7 @@
 defmodule ExMaps.ApiTest do
   use ExUnit.Case, async: false
 
-  import ExUnit.CaptureLog, only: [with_log: 1]
+  import ExMaps.TestSecrets, only: [without_secret_leak: 1]
 
   alias ExMaps.{Error, FakeGoogle, FinchHelpers, HTTP}
   alias Plug.Conn
@@ -22,13 +22,6 @@ defmodule ExMaps.ApiTest do
         :error -> Application.delete_env(:ex_maps, key)
       end
     end)
-  end
-
-  defp without_secret_leak(fun) do
-    {result, log} = with_log(fun)
-    refute log =~ @key
-    refute inspect(result) =~ @key
-    result
   end
 
   defp get_directions, do: without_secret_leak(fn -> ExMaps.get_directions([@directions]) end)

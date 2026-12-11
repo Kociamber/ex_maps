@@ -17,6 +17,8 @@
   `google_status`) returned by every ExMaps function, legacy and Routes API
 - `config :ex_maps, :routes_base_url` (testing or proxy aid; default
   `https://routes.googleapis.com`)
+- `config :ex_maps, :places_base_url` (testing or proxy aid; default
+  `https://places.googleapis.com`)
 
 ### Changed
 
