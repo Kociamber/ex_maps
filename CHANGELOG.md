@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 - Unreleased
+## 1.2.0 - 2026-12-11
 
 Google lists the Directions and Distance Matrix APIs as Legacy, and since October 2026 they
 cannot be enabled for new Google Cloud projects. This release fixes the legacy client for
@@ -100,7 +100,32 @@ existing projects; Routes API support is planned for 1.3.0. Several fixes change
   contents and headless release boot checks
 - Updated credo, dialyxir and ex_doc; removed unused entries from `mix.lock`
 
-## 1.1.0 - 2018-09-08
+## 1.1.3 - 2024-07-11
+
+### Changed
+
+- Updated dependencies: Nebulex 1.x → 2.6 (cache TTL and GC intervals are now in milliseconds)
+  and HTTPoison 1.4 → 2.0
+- HTTP 400 returns `:bad_request` (was `:not_found`); 401 and 5xx responses are now handled
+- Malformed JSON returns an error tuple instead of raising
+
+### Known issues (fixed in 1.2.0)
+
+- `:wx`, `:observer` and `:runtime_tools` were added to `extra_applications`, so headless
+  releases of host applications could fail to boot
+- The package included a 6 MB Dialyzer PLT and described itself as an OpenWeatherMap client
+
+## 1.1.2 - 2019-02-19
+
+- Version bump only; no code changes since 1.1.1
+
+## 1.1.1 - 2019-02-12
+
+### Changed
+
+- Requires Elixir `~> 1.8` (was `~> 1.7`); dependency updates
+
+## 1.1.0 - 2018-11-14
 
 ### Added
 
