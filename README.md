@@ -14,7 +14,7 @@ Currently the wrapper handles [Directions](https://developers.google.com/maps/do
 
 This API client currently supports the [Directions](https://developers.google.com/maps/documentation/directions/start) and [Distance Matrix](https://developers.google.com/maps/documentation/distance-matrix/start) Google API calls.
 
-Each coordinate entry in the parameter list spawns a separate Elixir process (task) to retrieve data from the Google API or the cache if the query has already been sent. This allows for the simultaneous execution of a large number of queries, returning results quickly. Additionally, each interface type spawns its own "coordinator" process to prevent long queue times when making multiple API calls simultaneously.
+Each coordinate entry in the parameter list is fetched from the Google API (or the cache, if the query has already been sent) in its own supervised task, started from the calling process. Calls never queue behind each other, results keep the input order, and a crashing or timed-out entry returns an error for that entry only. At most `max_concurrency` entries of one call run at a time (default `10`) and each may take up to `timeout` milliseconds (default `15_000`); both can be passed as options or set with `config :ex_maps, max_concurrency: ..., timeout: ...`. If the calling process exits, its pending requests are cancelled.
 
 The application uses the super-fast generational caching library [Nebulex](https://github.com/cabol/nebulex).
 

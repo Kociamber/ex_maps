@@ -39,6 +39,21 @@
       `{:error, {:unexpected_status, status}, body}`
     - Changed: `ExMaps.Api.send_and_parse_request/2` returns `{:error, reason}` for input rejected by
       `ExMaps.Request.build/3` instead of raising
+    - Added `ExMaps.Executor`: items run in tasks under `ExMaps.TaskSupervisor`, started from the
+      calling process, so calls no longer queue behind each other and a caller that exits cancels
+      its pending requests
+    - Added the `:max_concurrency` (per call, default 10) and `:timeout` (per item, default 15,000 ms)
+      options and `config :ex_maps` keys; values other than positive integers return
+      `{:error, {:invalid_option, key}}` for every item with no request
+    - Changed: an item slower than `:timeout` returns `{:error, :timeout}` instead of exiting the
+      caller after 5 s, and an item that crashes returns `{:error, :worker_crashed}` instead of
+      failing the whole call
+    - Changed: at most 10 items of one call are requested at a time by default (previously all at once,
+      bounded only by the connection pool)
+    - Deprecated `ExMaps.DirectionsCoordinator`, `ExMaps.DistanceMatrixCoordinator` and
+      `ExMaps.MainCoordinator`: no coordinator processes are started, `start_link/1` returns
+      `:ignore` and `spawn_workers/2` behaves like `ExMaps.get_directions/2` /
+      `ExMaps.get_distance_matrix/2`
 
 ### 1.0.0 - 30-08-2018
 ### Added

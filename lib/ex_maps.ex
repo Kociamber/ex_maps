@@ -5,7 +5,7 @@ defmodule ExMaps do
   This module provides functions to interact with the Google Maps API, offering
   directions and distance matrix calculations.
   """
-  alias ExMaps.{DirectionsCoordinator, DistanceMatrixCoordinator}
+  alias ExMaps.{Executor, Worker}
 
   @typedoc """
   Format of the output of Google Maps API call.
@@ -63,6 +63,13 @@ defmodule ExMaps do
   * `traffic_model` - May only be specified for driving directions where the request includes a departure_time.
   * `transit_mode` - May only be specified for transit directions.
   * `transit_routing_preference` - May bias the options returned.
+  * `max_concurrency` - Items of one call requested at the same time. Defaults to
+    `config :ex_maps, :max_concurrency` or `10`.
+  * `timeout` - Milliseconds one item may take; a slower item returns `{:error, :timeout}`.
+    Defaults to `config :ex_maps, :timeout` or `15_000`.
+
+  `max_concurrency` and `timeout` must be positive integers; otherwise every item returns
+  `{:error, {:invalid_option, key}}` and no request is sent.
   """
   @type mode :: :driving | :walking | :bicycling | :transit
   @type waypoints :: :waypoints
@@ -109,7 +116,7 @@ defmodule ExMaps do
   """
   @spec get_directions(coordinates(), options()) :: [map()]
   def get_directions(coordinates, options \\ []) when is_list(coordinates) do
-    DirectionsCoordinator.spawn_workers(coordinates, options)
+    Executor.run(coordinates, &Worker.get_results(:directions, &1, options), options)
   end
 
   @doc """
@@ -127,6 +134,10 @@ defmodule ExMaps do
   """
   @spec get_distance_matrix(matrix_coordinates(), options()) :: [map()]
   def get_distance_matrix(matrix_coordinates, options \\ []) do
-    DistanceMatrixCoordinator.spawn_workers(matrix_coordinates, options)
+    Executor.run(
+      matrix_coordinates,
+      &Worker.get_results(:distance_matrix, &1, options),
+      options
+    )
   end
 end
