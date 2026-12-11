@@ -72,6 +72,12 @@ defmodule ExMaps.Error do
       `%{origins: [waypoint, ...], destinations: [waypoint, ...]}`
     * `{:invalid_request, :invalid_coordinates}` - a latitude outside -90..90 or a longitude
       outside -180..180
+    * `{:invalid_request, :expected_address_or_components}` - the geocoding address is not a
+      non-empty string, or it is `nil` without the `:components` option
+    * `{:invalid_request, :expected_location}` - the location is not a
+      `{latitude, longitude}` pair of numbers
+    * `{:invalid_request, :expected_place_id}` - the place ID is not a non-empty string of
+      letters, digits, `_` and `-`
     * `{:unknown_option, key}` - the function does not support `key`
     * `{:invalid_option, key}` - the value of `key` is invalid or `key` is given more than once
     * `{:incompatible_option, key}` - the value of `key` is valid but not with the other options
@@ -94,7 +100,10 @@ defmodule ExMaps.Error do
            :expected_keyword_options
            | :expected_origin_and_destination
            | :expected_origins_and_destinations
-           | :invalid_coordinates}
+           | :invalid_coordinates
+           | :expected_address_or_components
+           | :expected_location
+           | :expected_place_id}
           | {:unknown_option, atom()}
           | {:invalid_option, atom()}
           | {:incompatible_option, atom()}

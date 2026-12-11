@@ -19,6 +19,8 @@
   `https://routes.googleapis.com`)
 - `config :ex_maps, :places_base_url` (testing or proxy aid; default
   `https://places.googleapis.com`)
+- `ExMaps.Geocoding.geocode/2`, `reverse_geocode/2`, `geocode_place/2` (Geocoding API);
+  `ZERO_RESULTS` is `{:ok, map}`
 
 ### Changed
 

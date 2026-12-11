@@ -142,4 +142,13 @@ defmodule ExMaps.Input do
 
   defp message({:invalid_request, :invalid_coordinates}),
     do: "latitude must be within -90..90 and longitude within -180..180"
+
+  defp message({:invalid_request, :expected_address_or_components}),
+    do: "expected a non-empty address string, or nil with the :components option"
+
+  defp message({:invalid_request, :expected_location}),
+    do: "expected a {latitude, longitude} pair of numbers"
+
+  defp message({:invalid_request, :expected_place_id}),
+    do: "expected a place ID of letters, digits, _ and -"
 end
