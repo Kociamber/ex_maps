@@ -4,6 +4,7 @@ defmodule ExMaps.Input do
   alias ExMaps.Error
 
   @field_path ~r/\A[A-Za-z0-9_.*]+\z/
+  @place_id ~r/\A[A-Za-z0-9_-]+\z/
 
   @doc """
   Checks that `opts` is a keyword list of `allowed` keys, each given at most once.
@@ -51,6 +52,16 @@ defmodule ExMaps.Input do
   def text(_text), do: :error
 
   @doc """
+  Returns `{:ok, place_id}` for a binary of letters, digits, `_` and `-`, else `:error`.
+  """
+  @spec place_id(term()) :: {:ok, String.t()} | :error
+  def place_id(place_id) when is_binary(place_id) do
+    if place_id =~ @place_id, do: {:ok, place_id}, else: :error
+  end
+
+  def place_id(_place_id), do: :error
+
+  @doc """
   Joins a non-empty list of field paths (letters, digits, `_`, `.` and `*`) into a response
   field mask; anything else is `:error`.
   """
@@ -74,6 +85,28 @@ defmodule ExMaps.Input do
   end
 
   @doc """
+  Formats a `{lat, lng}` pair as `"lat,lng"` with `format_number/1`.
+  """
+  @spec lat_lng_param({number(), number()}) :: String.t()
+  def lat_lng_param({lat, lng}), do: format_number(lat) <> "," <> format_number(lng)
+
+  @doc """
+  Applies `fun` to each item of a list, returning `{:ok, values}` in order, the first result
+  that is not `{:ok, value}`, or `:error` for an improper list or a non-list.
+  """
+  @spec collect(term(), (term() -> {:ok, value} | error)) :: {:ok, [value]} | error | :error
+        when value: term(), error: term()
+  def collect(items, fun), do: collect(items, fun, [])
+
+  @doc """
+  Turns a bare `:error` into an `:invalid_input` error with `details`; returns any other
+  result as it is.
+  """
+  @spec or_error(result, Error.details()) :: result | {:error, Error.t()} when result: term()
+  def or_error(:error, details), do: error(details)
+  def or_error(result, _details), do: result
+
+  @doc """
   An `:invalid_input` error with `details` and the standard message for them.
   """
   @spec error(Error.details()) :: {:error, Error.t()}
@@ -85,6 +118,17 @@ defmodule ExMaps.Input do
   @spec error(Error.details(), String.t()) :: {:error, Error.t()}
   def error(details, message),
     do: {:error, %Error{reason: :invalid_input, details: details, message: message}}
+
+  defp collect([], _fun, acc), do: {:ok, Enum.reverse(acc)}
+
+  defp collect([item | items], fun, acc) do
+    case fun.(item) do
+      {:ok, value} -> collect(items, fun, [value | acc])
+      error -> error
+    end
+  end
+
+  defp collect(_improper_tail, _fun, _acc), do: :error
 
   defp check_keyword(opts) do
     if Keyword.keyword?(opts),

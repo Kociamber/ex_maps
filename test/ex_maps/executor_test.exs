@@ -1,6 +1,7 @@
 defmodule ExMaps.ExecutorTest do
   use ExUnit.Case, async: false
 
+  import ExMaps.TestEnv, only: [put_env: 2]
   import ExUnit.CaptureLog, only: [capture_log: 1]
 
   alias ExMaps.{Error, Execution, Executor, FakeGoogle}
@@ -14,18 +15,6 @@ defmodule ExMaps.ExecutorTest do
     {:ok, counter} = Agent.start(fn -> %{requests: 0, in_flight: 0, max_in_flight: 0} end)
     on_exit(fn -> Agent.stop(counter) end)
     {:ok, counter: counter}
-  end
-
-  defp put_env(key, value) do
-    previous = Application.fetch_env(:ex_maps, key)
-    Application.put_env(:ex_maps, key, value)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, previous_value} -> Application.put_env(:ex_maps, key, previous_value)
-        :error -> Application.delete_env(:ex_maps, key)
-      end
-    end)
   end
 
   defp item(name, delay_ms \\ 0), do: %{origin: "#{name}@#{delay_ms}", destination: "B"}

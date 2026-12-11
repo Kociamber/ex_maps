@@ -223,8 +223,8 @@ defmodule ExMaps.Routes.Request do
        when map_size(request) == 2 do
     shape = {:invalid_request, :expected_origin_and_destination}
 
-    with {:ok, origin_json} <- origin |> waypoint_json() |> or_error(shape),
-         {:ok, destination_json} <- destination |> waypoint_json() |> or_error(shape) do
+    with {:ok, origin_json} <- origin |> waypoint_json() |> Input.or_error(shape),
+         {:ok, destination_json} <- destination |> waypoint_json() |> Input.or_error(shape) do
       {:ok, origin_json, destination_json}
     end
   end
@@ -238,8 +238,10 @@ defmodule ExMaps.Routes.Request do
        when map_size(request) == 2 do
     shape = {:invalid_request, :expected_origins_and_destinations}
 
-    with {:ok, origins_json} <- origins |> collect(&waypoint_json/1) |> or_error(shape),
-         {:ok, destinations_json} <- destinations |> collect(&waypoint_json/1) |> or_error(shape) do
+    with {:ok, origins_json} <-
+           origins |> Input.collect(&waypoint_json/1) |> Input.or_error(shape),
+         {:ok, destinations_json} <-
+           destinations |> Input.collect(&waypoint_json/1) |> Input.or_error(shape) do
       {:ok, origins_json, destinations_json}
     end
   end
@@ -264,14 +266,16 @@ defmodule ExMaps.Routes.Request do
 
   defp option_values(opts, keys) do
     with {:ok, pairs} <-
-           keys |> Enum.filter(&Keyword.has_key?(opts, &1)) |> collect(&option_value(&1, opts)) do
+           keys
+           |> Enum.filter(&Keyword.has_key?(opts, &1))
+           |> Input.collect(&option_value(&1, opts)) do
       {:ok, for({key, json} <- pairs, json != nil, into: %{}, do: {key, json})}
     end
   end
 
   defp option_value(key, opts) do
     with {:ok, json} <-
-           key |> option_json(Keyword.fetch!(opts, key)) |> or_error({:invalid_option, key}) do
+           key |> option_json(Keyword.fetch!(opts, key)) |> Input.or_error({:invalid_option, key}) do
       {:ok, {key, json}}
     end
   end
@@ -280,7 +284,7 @@ defmodule ExMaps.Routes.Request do
     do: enum_json(value, Map.fetch!(@enums, key))
 
   defp option_json(:intermediates, waypoints) when is_list(waypoints),
-    do: waypoints |> collect(&waypoint_json/1) |> nil_if_empty()
+    do: waypoints |> Input.collect(&waypoint_json/1) |> nil_if_empty()
 
   defp option_json(key, true) when key in @flags, do: {:ok, true}
   defp option_json(key, false) when key in @flags, do: {:ok, nil}
@@ -311,7 +315,7 @@ defmodule ExMaps.Routes.Request do
 
   defp nested_json(keyword, fun) do
     if Keyword.keyword?(keyword) and unique_keys?(keyword),
-      do: keyword |> collect(fun) |> compact_map(),
+      do: keyword |> Input.collect(fun) |> compact_map(),
       else: :error
   end
 
@@ -324,7 +328,7 @@ defmodule ExMaps.Routes.Request do
   defp modifier_json(_modifier), do: :error
 
   defp transit_preference_json({:allowed_travel_modes, [_ | _] = modes}) do
-    with {:ok, json} <- collect(modes, &enum_json(&1, @transit_modes)) do
+    with {:ok, json} <- Input.collect(modes, &enum_json(&1, @transit_modes)) do
       {:ok, {"allowedTravelModes", json}}
     end
   end
@@ -522,20 +526,4 @@ defmodule ExMaps.Routes.Request do
   end
 
   defp normalize_path(path), do: path |> String.replace("_", "") |> String.downcase()
-
-  defp or_error(:error, details), do: Input.error(details)
-  defp or_error(result, _details), do: result
-
-  defp collect(items, fun), do: collect(items, fun, [])
-
-  defp collect([], _fun, acc), do: {:ok, Enum.reverse(acc)}
-
-  defp collect([item | items], fun, acc) do
-    case fun.(item) do
-      {:ok, value} -> collect(items, fun, [value | acc])
-      error -> error
-    end
-  end
-
-  defp collect(_improper_tail, _fun, _acc), do: :error
 end

@@ -1,24 +1,14 @@
 defmodule ExMaps.HTTPTest do
   use ExUnit.Case, async: false
 
+  import ExMaps.TestEnv, only: [put_env: 2]
+
   alias ExMaps.{FakeGoogle, HTTP}
   alias Plug.Conn
 
   @key "TEST_SECRET_KEY"
 
   setup {FakeGoogle, :setup_places_bypass}
-
-  defp put_env(key, value) do
-    previous = Application.fetch_env(:ex_maps, key)
-    Application.put_env(:ex_maps, key, value)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, previous_value} -> Application.put_env(:ex_maps, key, previous_value)
-        :error -> Application.delete_env(:ex_maps, key)
-      end
-    end)
-  end
 
   test "H1. a GET sends the key and field mask headers, the query and no body", %{
     bypass: bypass

@@ -60,4 +60,27 @@ defmodule ExMaps.InputTest do
     assert Input.field_mask(["a.b", "*"]) == {:ok, "a.b,*"}
     assert Input.field_mask(["a b"]) == :error
   end
+
+  test "V9. place_id accepts letters, digits, _ and - only" do
+    assert Input.place_id("ChIJ_a-1") == {:ok, "ChIJ_a-1"}
+    assert Input.place_id("a/b") == :error
+    assert Input.place_id(:id) == :error
+  end
+
+  test "V10. lat_lng_param formats a pair with format_number" do
+    assert Input.lat_lng_param({52.2300, -0.0}) == "52.23,0"
+  end
+
+  test "V11. collect keeps order and stops at the first non-:ok result" do
+    assert Input.collect([1, 2], &{:ok, &1 * 2}) == {:ok, [2, 4]}
+    assert Input.collect([1, 2], &if(&1 == 2, do: :error, else: {:ok, &1})) == :error
+    assert Input.collect([1 | 2], &{:ok, &1}) == :error
+  end
+
+  test "V12. or_error turns only :error into an :invalid_input error" do
+    assert {:error, %Error{reason: :invalid_input, details: {:invalid_option, :a}}} =
+             Input.or_error(:error, {:invalid_option, :a})
+
+    assert Input.or_error({:ok, 1}, {:invalid_option, :a}) == {:ok, 1}
+  end
 end

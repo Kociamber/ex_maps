@@ -77,7 +77,6 @@ defmodule ExMaps.Places.Request do
 
   @price_levels [:inexpensive, :moderate, :expensive, :very_expensive]
 
-  @place_id ~r/\A[A-Za-z0-9_-]+\z/
   @photo_name ~r/\Aplaces\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+\z/
 
   @doc """
@@ -90,7 +89,7 @@ defmodule ExMaps.Places.Request do
   def text_search(text_query, opts) do
     with :ok <- Input.check_options(opts, Keyword.keys(@text_search_options)),
          {:ok, text_query} <-
-           text_query |> Input.text() |> or_error({:invalid_request, :expected_text}),
+           text_query |> Input.text() |> Input.or_error({:invalid_request, :expected_text}),
          {:ok, values} <- option_values(opts, @text_search_options),
          :ok <- check_location_conflict(opts) do
       {:ok,
@@ -115,9 +114,9 @@ defmodule ExMaps.Places.Request do
   def nearby_search(location, radius, opts) do
     with :ok <- Input.check_options(opts, Keyword.keys(@nearby_search_options)),
          {:ok, center} <-
-           location |> Input.lat_lng() |> or_error({:invalid_request, :expected_location}),
+           location |> Input.lat_lng() |> Input.or_error({:invalid_request, :expected_location}),
          {:ok, radius} <-
-           radius |> nearby_radius() |> or_error({:invalid_request, :invalid_radius}),
+           radius |> nearby_radius() |> Input.or_error({:invalid_request, :invalid_radius}),
          {:ok, values} <- option_values(opts, @nearby_search_options) do
       {:ok,
        %{
@@ -143,7 +142,7 @@ defmodule ExMaps.Places.Request do
   def place_details(place_id, opts) do
     with :ok <- Input.check_options(opts, Keyword.keys(@place_details_options)),
          {:ok, place_id} <-
-           place_id |> match(@place_id) |> or_error({:invalid_request, :expected_place_id}),
+           place_id |> Input.place_id() |> Input.or_error({:invalid_request, :expected_place_id}),
          {:ok, values} <- option_values(opts, @place_details_options) do
       {:ok,
        %{
@@ -165,7 +164,8 @@ defmodule ExMaps.Places.Request do
   @spec autocomplete(term(), term()) :: {:ok, t()} | {:error, Error.t()}
   def autocomplete(input, opts) do
     with :ok <- Input.check_options(opts, Keyword.keys(@autocomplete_options)),
-         {:ok, input} <- input |> Input.text() |> or_error({:invalid_request, :expected_text}),
+         {:ok, input} <-
+           input |> Input.text() |> Input.or_error({:invalid_request, :expected_text}),
          {:ok, values} <- option_values(opts, @autocomplete_options),
          :ok <- check_location_conflict(opts) do
       {:ok,
@@ -189,7 +189,9 @@ defmodule ExMaps.Places.Request do
   def photo_media(photo_name, opts) do
     with :ok <- Input.check_options(opts, Keyword.keys(@photo_media_options)),
          {:ok, photo_name} <-
-           photo_name |> match(@photo_name) |> or_error({:invalid_request, :expected_photo_name}),
+           photo_name
+           |> match(@photo_name)
+           |> Input.or_error({:invalid_request, :expected_photo_name}),
          {:ok, values} <- option_values(opts, @photo_media_options),
          :ok <- check_photo_size(values) do
       {:ok,
@@ -219,12 +221,12 @@ defmodule ExMaps.Places.Request do
   defp option_values(opts, spec) do
     spec
     |> Enum.filter(fn {key, _kind} -> Keyword.has_key?(opts, key) end)
-    |> collect(&option_value(&1, opts))
+    |> Input.collect(&option_value(&1, opts))
   end
 
   defp option_value({key, kind}, opts) do
     with {:ok, json} <-
-           kind |> value_json(Keyword.fetch!(opts, key)) |> or_error({:invalid_option, key}),
+           kind |> value_json(Keyword.fetch!(opts, key)) |> Input.or_error({:invalid_option, key}),
          do: {:ok, {key, json}}
   end
 
@@ -247,10 +249,10 @@ defmodule ExMaps.Places.Request do
   end
 
   defp value_json(:price_levels, [_ | _] = levels),
-    do: collect(levels, &price_level_json/1)
+    do: Input.collect(levels, &price_level_json/1)
 
   defp value_json({:texts, max}, [_ | _] = texts) do
-    if length(texts) <= max, do: collect(texts, &Input.text/1), else: :error
+    if length(texts) <= max, do: Input.collect(texts, &Input.text/1), else: :error
   end
 
   defp value_json(:area, {:circle, center, radius})
@@ -328,20 +330,4 @@ defmodule ExMaps.Places.Request do
     [first | rest] = key |> Atom.to_string() |> String.split("_")
     first <> Enum.map_join(rest, &String.capitalize/1)
   end
-
-  defp or_error(:error, details), do: Input.error(details)
-  defp or_error(result, _details), do: result
-
-  defp collect(items, fun), do: collect(items, fun, [])
-
-  defp collect([], _fun, acc), do: {:ok, Enum.reverse(acc)}
-
-  defp collect([item | items], fun, acc) do
-    case fun.(item) do
-      {:ok, value} -> collect(items, fun, [value | acc])
-      error -> error
-    end
-  end
-
-  defp collect(_improper_tail, _fun, _acc), do: :error
 end

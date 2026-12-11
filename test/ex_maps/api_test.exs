@@ -1,6 +1,7 @@
 defmodule ExMaps.ApiTest do
   use ExUnit.Case, async: false
 
+  import ExMaps.TestEnv, only: [put_env: 2]
   import ExMaps.TestSecrets, only: [without_secret_leak: 1]
 
   alias ExMaps.{Error, FakeGoogle, FinchHelpers, HTTP}
@@ -11,18 +12,6 @@ defmodule ExMaps.ApiTest do
   @error_body %{"status" => "REQUEST_DENIED", "error_message" => "denied"}
 
   setup {FakeGoogle, :setup_bypass}
-
-  defp put_env(key, value) do
-    previous = Application.fetch_env(:ex_maps, key)
-    Application.put_env(:ex_maps, key, value)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, previous_value} -> Application.put_env(:ex_maps, key, previous_value)
-        :error -> Application.delete_env(:ex_maps, key)
-      end
-    end)
-  end
 
   defp get_directions, do: without_secret_leak(fn -> ExMaps.get_directions([@directions]) end)
 

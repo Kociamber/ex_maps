@@ -1,6 +1,7 @@
 defmodule ExMaps.RoutesBatchTest do
   use ExUnit.Case, async: false
 
+  import ExMaps.TestEnv, only: [put_env: 2]
   import ExUnit.CaptureLog, only: [capture_log: 1, with_log: 1]
 
   alias ExMaps.{Error, FakeGoogle, Routes}
@@ -50,18 +51,6 @@ defmodule ExMaps.RoutesBatchTest do
 
   defp requests(counter), do: Agent.get(counter, & &1.requests)
   defp max_in_flight(counter), do: Agent.get(counter, & &1.max_in_flight)
-
-  defp put_env(key, value) do
-    previous = Application.fetch_env(:ex_maps, key)
-    Application.put_env(:ex_maps, key, value)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, previous_value} -> Application.put_env(:ex_maps, key, previous_value)
-        :error -> Application.delete_env(:ex_maps, key)
-      end
-    end)
-  end
 
   defp without_secret_leak(fun) do
     {result, log} = with_log(fun)

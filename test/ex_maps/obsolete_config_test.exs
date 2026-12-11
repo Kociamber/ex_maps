@@ -1,6 +1,7 @@
 defmodule ExMaps.ObsoleteConfigTest do
   use ExUnit.Case, async: false
 
+  import ExMaps.TestEnv, only: [put_env: 2]
   import ExUnit.CaptureLog, only: [capture_log: 1]
 
   alias ExMaps.FakeGoogle
@@ -45,13 +46,4 @@ defmodule ExMaps.ObsoleteConfigTest do
   test "O4: ExMaps.Cache is gone" do
     refute Code.ensure_loaded?(ExMaps.Cache)
   end
-
-  defp put_env(key, value) do
-    previous = Application.fetch_env(:ex_maps, key)
-    Application.put_env(:ex_maps, key, value)
-    on_exit(fn -> restore_env(key, previous) end)
-  end
-
-  defp restore_env(key, {:ok, value}), do: Application.put_env(:ex_maps, key, value)
-  defp restore_env(key, :error), do: Application.delete_env(:ex_maps, key)
 end

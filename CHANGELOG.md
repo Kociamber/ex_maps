@@ -14,7 +14,7 @@
   concurrency (`:max_concurrency`, default 10), a per-request `:timeout` and results in input
   order; a failure affects only its own element
 - `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
-  `google_status`) returned by every ExMaps function, legacy and Routes API
+  `google_status`) returned by every ExMaps function, in every API module
 - `config :ex_maps, :routes_base_url` (testing or proxy aid; default
   `https://routes.googleapis.com`)
 - `config :ex_maps, :places_base_url` (testing or proxy aid; default
@@ -32,8 +32,9 @@
 
 - HTTP client is Req (Finch, Mint) instead of HTTPoison/hackney; ExMaps never retries, follows
   no redirects and decodes response bodies itself, whatever `config :req, :default_options` says
-- `config :ex_maps, :max_connections` sizes one Finch pool per Google host (legacy and Routes
-  each), not one shared pool; an invalid value stops `:ex_maps` from starting
+- `config :ex_maps, :max_connections` sizes one Finch pool per Google host (`maps` for legacy,
+  Geocoding, Elevation and Time Zone; `routes`; `places`), not one shared pool; an invalid value
+  stops `:ex_maps` from starting
 - The connect part of `:connect_timeout` is read when `:ex_maps` starts; pool checkout still
   waits `:connect_timeout` per call
 - TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)

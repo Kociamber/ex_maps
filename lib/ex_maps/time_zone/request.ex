@@ -19,14 +19,14 @@ defmodule ExMaps.TimeZone.Request do
   def time_zone(location, opts) do
     with :ok <- Input.check_options(opts, @keys),
          {:ok, location} <-
-           location |> Input.lat_lng() |> or_error({:invalid_request, :expected_location}),
+           location |> Input.lat_lng() |> Input.or_error({:invalid_request, :expected_location}),
          {:ok, timestamp} <- timestamp(opts),
          {:ok, language_params} <- language_params(opts) do
       {:ok,
        %{
          path: @path,
          params: [
-           {"location", lat_lng_param(location)},
+           {"location", Input.lat_lng_param(location)},
            {"timestamp", timestamp} | language_params
          ]
        }}
@@ -37,7 +37,7 @@ defmodule ExMaps.TimeZone.Request do
     opts
     |> Keyword.get_lazy(:timestamp, fn -> System.os_time(:second) end)
     |> unix_seconds()
-    |> or_error({:invalid_option, :timestamp})
+    |> Input.or_error({:invalid_option, :timestamp})
   end
 
   defp unix_seconds(%DateTime{} = date_time),
@@ -50,17 +50,15 @@ defmodule ExMaps.TimeZone.Request do
 
   defp language_params(opts) do
     case Keyword.fetch(opts, :language) do
-      {:ok, language} -> language |> language_param() |> or_error({:invalid_option, :language})
-      :error -> {:ok, []}
+      {:ok, language} ->
+        language |> language_param() |> Input.or_error({:invalid_option, :language})
+
+      :error ->
+        {:ok, []}
     end
   end
 
   defp language_param(language) do
     with {:ok, text} <- Input.text(language), do: {:ok, [{"language", text}]}
   end
-
-  defp lat_lng_param({lat, lng}), do: Input.format_number(lat) <> "," <> Input.format_number(lng)
-
-  defp or_error(:error, details), do: Input.error(details)
-  defp or_error(result, _details), do: result
 end

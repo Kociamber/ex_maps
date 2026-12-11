@@ -14,8 +14,6 @@ defmodule ExMaps.Geocoding.Request do
   @single_component_keys [:postal_code, :country, :route]
   @location_types [:rooftop, :range_interpolated, :geometric_center, :approximate]
 
-  @place_id ~r/\A[A-Za-z0-9_-]+\z/
-
   @doc """
   Builds a forward geocoding request for `address` (a non-empty string, or `nil` with the
   `:components` option) and the options `:components`, `:bounds`, `:language` and `:region`.
@@ -40,9 +38,9 @@ defmodule ExMaps.Geocoding.Request do
   def reverse_geocode(lat_lng, opts) do
     with :ok <- Input.check_options(opts, @reverse_keys),
          {:ok, lat_lng} <-
-           lat_lng |> Input.lat_lng() |> or_error({:invalid_request, :expected_location}),
+           lat_lng |> Input.lat_lng() |> Input.or_error({:invalid_request, :expected_location}),
          {:ok, option_params} <- option_params(opts, @reverse_keys) do
-      {:ok, %{path: @path, params: [{"latlng", lat_lng_param(lat_lng)} | option_params]}}
+      {:ok, %{path: @path, params: [{"latlng", Input.lat_lng_param(lat_lng)} | option_params]}}
     end
   end
 
@@ -54,7 +52,7 @@ defmodule ExMaps.Geocoding.Request do
   def geocode_place(place_id, opts) do
     with :ok <- Input.check_options(opts, @reverse_keys),
          {:ok, place_id} <-
-           place_id |> place_id() |> or_error({:invalid_request, :expected_place_id}),
+           place_id |> Input.place_id() |> Input.or_error({:invalid_request, :expected_place_id}),
          {:ok, option_params} <- option_params(opts, @reverse_keys) do
       {:ok, %{path: @path, params: [{"place_id", place_id} | option_params]}}
     end
@@ -70,30 +68,24 @@ defmodule ExMaps.Geocoding.Request do
     with {:ok, text} <-
            address
            |> Input.text()
-           |> or_error({:invalid_request, :expected_address_or_components}),
+           |> Input.or_error({:invalid_request, :expected_address_or_components}),
          do: {:ok, [{"address", text}]}
   end
-
-  defp place_id(place_id) when is_binary(place_id) do
-    if place_id =~ @place_id, do: {:ok, place_id}, else: :error
-  end
-
-  defp place_id(_place_id), do: :error
 
   defp option_params(opts, keys) do
     keys
     |> Enum.filter(&Keyword.has_key?(opts, &1))
-    |> collect(&option_param(&1, Keyword.fetch!(opts, &1)))
+    |> Input.collect(&option_param(&1, Keyword.fetch!(opts, &1)))
   end
 
   defp option_param(key, value) do
-    with {:ok, param} <- key |> option_value(value) |> or_error({:invalid_option, key}),
+    with {:ok, param} <- key |> option_value(value) |> Input.or_error({:invalid_option, key}),
          do: {:ok, {Atom.to_string(key), param}}
   end
 
   defp option_value(:components, [_ | _] = components) do
     if Keyword.keyword?(components) and single_components?(components),
-      do: components |> collect(&component/1) |> join(),
+      do: components |> Input.collect(&component/1) |> join(),
       else: :error
   end
 
@@ -104,10 +96,10 @@ defmodule ExMaps.Geocoding.Request do
   end
 
   defp option_value(:result_type, [_ | _] = types),
-    do: types |> collect(&plain_text(&1, ["|"])) |> join()
+    do: types |> Input.collect(&plain_text(&1, ["|"])) |> join()
 
   defp option_value(:location_type, [_ | _] = types),
-    do: types |> collect(&location_type/1) |> join()
+    do: types |> Input.collect(&location_type/1) |> join()
 
   defp option_value(key, text) when key in [:language, :region], do: Input.text(text)
   defp option_value(_key, _value), do: :error
@@ -123,7 +115,7 @@ defmodule ExMaps.Geocoding.Request do
 
   defp bound(lat_lng) do
     case Input.lat_lng(lat_lng) do
-      {:ok, lat_lng} -> {:ok, lat_lng_param(lat_lng)}
+      {:ok, lat_lng} -> {:ok, Input.lat_lng_param(lat_lng)}
       _error -> :error
     end
   end
@@ -139,24 +131,6 @@ defmodule ExMaps.Geocoding.Request do
     end
   end
 
-  defp lat_lng_param({lat, lng}), do: Input.format_number(lat) <> "," <> Input.format_number(lng)
-
   defp join({:ok, values}), do: {:ok, Enum.join(values, "|")}
   defp join(:error), do: :error
-
-  defp or_error(:error, details), do: Input.error(details)
-  defp or_error(result, _details), do: result
-
-  defp collect(items, fun), do: collect(items, fun, [])
-
-  defp collect([], _fun, acc), do: {:ok, Enum.reverse(acc)}
-
-  defp collect([item | items], fun, acc) do
-    case fun.(item) do
-      {:ok, value} -> collect(items, fun, [value | acc])
-      error -> error
-    end
-  end
-
-  defp collect(_improper_tail, _fun, _acc), do: :error
 end

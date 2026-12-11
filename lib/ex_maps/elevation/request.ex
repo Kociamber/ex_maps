@@ -20,7 +20,7 @@ defmodule ExMaps.Elevation.Request do
   def elevation(locations, opts) do
     with :ok <- Input.check_options(opts, []),
          {:ok, locations} <-
-           locations |> points(1) |> or_error({:invalid_request, :expected_locations}),
+           locations |> points(1) |> Input.or_error({:invalid_request, :expected_locations}),
          :ok <- check_count(locations) do
       {:ok, %{path: @path, params: [{"locations", points_param(locations)}]}}
     end
@@ -33,7 +33,7 @@ defmodule ExMaps.Elevation.Request do
   @spec elevation_along_path(term(), term(), term()) :: {:ok, t()} | {:error, Error.t()}
   def elevation_along_path(path, samples, opts) do
     with :ok <- Input.check_options(opts, []),
-         {:ok, path} <- path |> points(2) |> or_error({:invalid_request, :expected_path}),
+         {:ok, path} <- path |> points(2) |> Input.or_error({:invalid_request, :expected_path}),
          {:ok, samples} <- samples(samples) do
       {:ok, %{path: @path, params: [{"path", points_param(path)}, {"samples", samples}]}}
     end
@@ -44,7 +44,7 @@ defmodule ExMaps.Elevation.Request do
   end
 
   defp points(points, min_count) when is_list(points) do
-    with {:ok, points} <- collect(points, &Input.lat_lng/1) do
+    with {:ok, points} <- Input.collect(points, &Input.lat_lng/1) do
       if length(points) >= min_count, do: {:ok, points}, else: :error
     end
   end
@@ -63,23 +63,5 @@ defmodule ExMaps.Elevation.Request do
   defp samples(_samples), do: Input.error({:invalid_request, :invalid_samples})
 
   defp points_param({:polyline, encoded}), do: "enc:" <> encoded
-  defp points_param(points), do: Enum.map_join(points, "|", &lat_lng_param/1)
-
-  defp lat_lng_param({lat, lng}), do: Input.format_number(lat) <> "," <> Input.format_number(lng)
-
-  defp or_error(:error, details), do: Input.error(details)
-  defp or_error(result, _details), do: result
-
-  defp collect(items, fun), do: collect(items, fun, [])
-
-  defp collect([], _fun, acc), do: {:ok, Enum.reverse(acc)}
-
-  defp collect([item | items], fun, acc) do
-    case fun.(item) do
-      {:ok, value} -> collect(items, fun, [value | acc])
-      error -> error
-    end
-  end
-
-  defp collect(_improper_tail, _fun, _acc), do: :error
+  defp points_param(points), do: Enum.map_join(points, "|", &Input.lat_lng_param/1)
 end
