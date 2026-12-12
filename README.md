@@ -1,10 +1,6 @@
 # ExMaps
 
-[![Hex Version](https://img.shields.io/hexpm/v/ex_maps.svg)](https://hex.pm/packages/ex_maps)
-[![Hex Docs](https://img.shields.io/badge/docs-hexpm-blue.svg)](https://hexdocs.pm/ex_maps/)
-[![License](https://img.shields.io/hexpm/l/ex_maps.svg)](https://github.com/kociamber/ex_maps/blob/master/LICENSE)
-[![Total Download](https://img.shields.io/hexpm/dt/ex_maps.svg)](https://hex.pm/packages/ex_maps)
-[![Last Updated](https://img.shields.io/github/last-commit/kociamber/ex_maps.svg)](https://github.com/kociamber/ex_maps/commits/master)
+[![Hex Version](https://img.shields.io/hexpm/v/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Hex Docs](https://img.shields.io/badge/docs-hexpm-blue.svg)](https://hexdocs.pm/ex_maps/) [![Total Download](https://img.shields.io/hexpm/dt/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Last Updated](https://img.shields.io/github/last-commit/kociamber/ex_maps.svg)](https://github.com/kociamber/ex_maps/commits/master)
 
 Elixir client for Google Maps Platform web services.
 
@@ -92,7 +88,8 @@ See `ExMaps.Error` for every `reason` and field.
 - The field mask (`fields:` in Routes and Places) chooses both the returned fields and the
   billed SKU.
 - The defaults are the cheapest tier; `fields: ["*"]` is the most expensive.
-- No retries, nothing is stored: every request ExMaps sends is billed once.
+- No retries, nothing is stored: one call sends at most one request; list functions send at
+  most one per item.
 
 ## Guides
 

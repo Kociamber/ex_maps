@@ -17,7 +17,9 @@ same.
 
 Requests have the same shape: `%{origin: waypoint, destination: waypoint}` and
 `%{origins: [waypoint, ...], destinations: [waypoint, ...]}`, where a waypoint is an address,
-a `{latitude, longitude}` pair or `%{place_id: id}`. There is no matrix batch; call
+a `{latitude, longitude}` pair or `%{place_id: id}`. `ExMaps.Routes` does not interpret the
+legacy string prefixes (a string is always sent as an address): replace `"place_id:..."` with
+`%{place_id: id}`; `"via:..."` waypoints have no equivalent. There is no matrix batch; call
 `compute_route_matrix/2` once per matrix.
 
 ```elixir
@@ -46,7 +48,8 @@ ExMaps.Routes.compute_routes(%{origin: "Warszawa", destination: "Kraków"},
 | `waypoints: [...]` | `intermediates: [...]` (at most 25; not with `:transit`) |
 | `optimize_waypoints: true`, or `{:optimize, true}` in `waypoints` | `optimize_waypoint_order: true` |
 | `alternatives: true` | `compute_alternative_routes: true` (not with intermediates) |
-| `avoid: [:tolls, :highways, :ferries, :indoor]` | `route_modifiers: [avoid_tolls: true, avoid_highways: true, avoid_ferries: true, avoid_indoor: true]` |
+| `avoid: [:tolls, :highways, :ferries]` | `route_modifiers: [avoid_tolls: true, avoid_highways: true, avoid_ferries: true]`, only with `:drive` or `:two_wheeler` |
+| `avoid: [:indoor]` | `route_modifiers: [avoid_indoor: true]`, only with `travel_mode: :walk`, so it cannot be combined with the three above (`{:incompatible_option, :route_modifiers}`) |
 | `language: "pl"` | `language_code: "pl"` |
 | `region: "pl"` | `region_code: "pl"` |
 | `units: :metric \| :imperial` | `units: :metric \| :imperial` |
@@ -93,18 +96,20 @@ element (origins x destinations). See
 
 ## Errors
 
-Both APIs return `{:error, %ExMaps.Error{}}` with the same `reason` atoms, so retry and error
-handling code carries over. What differs is where Google puts the error:
+Both APIs return `{:error, %ExMaps.Error{}}` with the same set of `reason` atoms, so retry code
+carries over. What differs is where Google puts the error:
 
 - Legacy answers HTTP 200 with an error `"status"` in the body: `http_status: 200`,
   `google_status: "REQUEST_DENIED"`, `"OVER_QUERY_LIMIT"` and so on.
 - Routes answers with an HTTP error status and an `error` body: for example `http_status: 403`,
   `google_status: "PERMISSION_DENIED"`, or 429 with `"RESOURCE_EXHAUSTED"`.
 
-Code that matches `google_status` strings must be updated; code that matches `reason` does not.
-The same cause can also get a different `reason`: Routes reports an invalid API key as HTTP
-400 (`:bad_request`), while the legacy APIs report a denied key as `"REQUEST_DENIED"`
-(`:permission_denied`).
+Code that matches `google_status` strings must be updated. Code that matches `reason` carries
+over, except where it detects an invalid API key:
+
+| | Legacy | Routes |
+|---|---|---|
+| Invalid API key | `:permission_denied` (HTTP 200, `"REQUEST_DENIED"`) | `:bad_request` (HTTP 400, `"reason" => "API_KEY_INVALID"` in `details`) |
 
 ```elixir
 case ExMaps.Routes.compute_routes(%{origin: "Warszawa", destination: "Kraków"}, travel_mode: :drive) do

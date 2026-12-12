@@ -55,8 +55,9 @@ defmodule ExMaps.Places do
 
   ## Execution
 
-  Each call sends one request from one supervised process and waits for it at most `:timeout`
-  milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
+  Each call sends at most one request from one supervised process and waits for it at most
+  `:timeout` milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default
+  `15_000`).
   Nothing is cached and nothing is retried.
 
   ## Results

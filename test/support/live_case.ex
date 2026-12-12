@@ -8,7 +8,7 @@ defmodule ExMaps.LiveCase do
   to Google, and restores every value when the module finishes.
 
   Each live test prints one `S10:` line with `report/2`. Reported facts never contain the API
-  key, addresses or full response bodies.
+  key, addresses, Google Cloud project numbers or full response bodies.
   """
   use ExUnit.CaseTemplate
 
@@ -42,7 +42,8 @@ defmodule ExMaps.LiveCase do
 
   @doc """
   Returns the reason, statuses and a reduced `details` of `error`; with `:with_message` also
-  Google's message. Use `:with_message` only where the message cannot contain an address.
+  Google's message, with every run of 6 or more digits (a Google Cloud project number) replaced
+  by `<number>`. Use `:with_message` only where the message cannot contain an address.
   """
   @spec error_summary(Error.t(), :with_message | nil) :: map()
   def error_summary(%Error{} = error, with_message \\ nil) do
@@ -53,7 +54,9 @@ defmodule ExMaps.LiveCase do
       details: details_summary(error.details)
     }
 
-    if with_message == :with_message, do: Map.put(summary, :message, error.message), else: summary
+    if with_message == :with_message,
+      do: Map.put(summary, :message, String.replace(error.message, ~r/\d{6,}/, "<number>")),
+      else: summary
   end
 
   @doc """

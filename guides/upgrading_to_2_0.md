@@ -87,6 +87,8 @@ No request is sent, except for `:timeout` and `:worker_crashed`. `http_status` a
 | `{:error, :timeout}` (the ExMaps `:timeout`) | `:timeout` / `nil` / `"no response within N ms"` |
 | `{:error, :worker_crashed}` | `:worker_crashed` / `nil` / `"the request process crashed"` |
 | `{:error, {:invalid_config, :cache}}`, `{:error, {:invalid_option, :ttl}}` | never returned (the cache is gone) |
+| `{:error, {:invalid_config, {:cache, :enabled}}}` | never returned (the cache is gone) |
+| `{:error, {:invalid_config, {:cache, :ttl}}}` | never returned (the cache is gone) |
 
 ### B. HTTP 200 responses
 
@@ -143,7 +145,8 @@ an empty body) gives `nil`, `nil` and `"Google returned HTTP STATUS"`.
 # 1.2: the unknown key was ignored and a request was sent
 ExMaps.get_directions(items, travel_mode: :drive)
 
-# 2.0: every item is {:error, %ExMaps.Error{reason: :invalid_input, details: {:unknown_option, :travel_mode}}}, nothing is sent
+# 2.0: travel_mode: would return {:unknown_option, :travel_mode} for every item and send nothing;
+# the legacy option is mode:
 ExMaps.get_directions(items, mode: :driving)
 ```
 

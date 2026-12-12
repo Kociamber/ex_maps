@@ -4,8 +4,8 @@ defmodule ExMaps.Elevation do
   (`maps/api/elevation/json`): `elevation/2` (the elevation at given locations) and
   `elevation_along_path/3` (the elevation at equidistant samples along a path).
 
-  Enable "Elevation API" for the project of your API key. Every call is one request billed
-  under the Elevation SKU (Pro, 5,000 free requests per month) whatever the number of points;
+  Enable "Elevation API" for the project of your API key. A call sends at most one
+  request, billed under the Elevation SKU (Pro, 5,000 free requests per month) whatever the number of points;
   see [Elevation API usage and billing](https://developers.google.com/maps/documentation/elevation/usage-and-billing).
 
   ## Configuration
@@ -30,8 +30,9 @@ defmodule ExMaps.Elevation do
 
   ## Execution
 
-  Each call sends one request from one supervised process and waits for it at most `:timeout`
-  milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
+  Each call sends at most one request from one supervised process and waits for it at most
+  `:timeout` milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default
+  `15_000`).
   Nothing is cached and nothing is retried.
 
   ## Results

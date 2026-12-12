@@ -45,7 +45,7 @@ defmodule ExMaps.RoutesLiveTest do
     raw = HTTP.post_json(built.path, built.body, built.field_mask)
 
     report(:l3_matrix_options, Map.merge(raw_matrix_facts(raw), matrix_facts(raw)))
-    assert {:ok, _status, _body} = raw
+    assert {:ok, [_ | _]} = Routes.Response.matrix(raw)
   end
 
   test "L4 compute_routes with an invalid key" do

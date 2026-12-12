@@ -61,8 +61,8 @@ ExMaps module names are shortened below: `Routes` is `ExMaps.Routes` and so on.
 | `get/2` | none |
 
 Waypoints and locations are ExMaps terms: an address string, a `{latitude, longitude}` pair of
-numbers or, for Routes, `%{place_id: id}`. Every function rejects unknown options with
-`{:unknown_option, key}` and sends nothing.
+numbers or, for Routes, `%{place_id: id}` (not a `"place_id:..."` string). Every
+function rejects unknown options with `{:unknown_option, key}` and sends nothing.
 
 ## Places (New) compared with Places (Legacy)
 

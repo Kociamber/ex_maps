@@ -4,8 +4,8 @@ defmodule ExMaps.TimeZone do
   (`maps/api/timezone/json`): `time_zone/2` returns the time zone of a location and its UTC
   and daylight saving offsets at a given time.
 
-  Enable "Time Zone API" for the project of your API key. Every call is one request billed
-  under the Time Zone SKU (Essentials, 10,000 free requests per month); see
+  Enable "Time Zone API" for the project of your API key. A call sends at most one
+  request, billed under the Time Zone SKU (Essentials, 10,000 free requests per month); see
   [Time Zone API usage and billing](https://developers.google.com/maps/documentation/timezone/usage-and-billing).
 
   ## Configuration
@@ -21,8 +21,9 @@ defmodule ExMaps.TimeZone do
 
   ## Execution
 
-  Each call sends one request from one supervised process and waits for it at most `:timeout`
-  milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
+  Each call sends at most one request from one supervised process and waits for it at most
+  `:timeout` milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default
+  `15_000`).
   Nothing is cached and nothing is retried.
 
   ## Results

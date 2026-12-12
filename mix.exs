@@ -1,12 +1,13 @@
 defmodule ExMaps.MixProject do
   use Mix.Project
+  @version "2.0.0"
   @github_url "https://github.com/Kociamber/ex_maps"
 
   def project do
     [
       app: :ex_maps,
       name: "ExMaps",
-      version: "2.0.0",
+      version: @version,
       elixir: "~> 1.18",
       description:
         "Google Maps Platform client: Routes, Places (New), Geocoding, Elevation, Time Zone, plus the legacy Directions and Distance Matrix APIs",
@@ -27,6 +28,7 @@ defmodule ExMaps.MixProject do
       deps: deps(),
       docs: [
         main: "readme",
+        source_ref: "v#{@version}",
         extras: [
           "README.md",
           "guides/upgrading_to_2_0.md",

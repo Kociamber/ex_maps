@@ -4,8 +4,8 @@ defmodule ExMaps.Geocoding do
   (v3, `maps/api/geocode/json`): `geocode/2` (address to coordinates), `reverse_geocode/2`
   (coordinates to addresses) and `geocode_place/2` (place ID to address).
 
-  Enable "Geocoding API" for the project of your API key. Every call is one request billed
-  under the Geocoding SKU (Essentials); see
+  Enable "Geocoding API" for the project of your API key. A call sends at most one
+  request, billed under the Geocoding SKU (Essentials); see
   [Geocoding API usage and billing](https://developers.google.com/maps/documentation/geocoding/usage-and-billing).
 
   ## Configuration
@@ -21,8 +21,9 @@ defmodule ExMaps.Geocoding do
 
   ## Execution
 
-  Each call sends one request from one supervised process and waits for it at most `:timeout`
-  milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
+  Each call sends at most one request from one supervised process and waits for it at most
+  `:timeout` milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default
+  `15_000`).
   Nothing is cached and nothing is retried.
 
   ## Results

@@ -21,8 +21,9 @@ defmodule ExMaps.Routes do
 
   ## Execution
 
-  Each call sends one request from one supervised process and waits for it at most `:timeout`
-  milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default `15_000`).
+  Each call sends at most one request from one supervised process and waits for it at most
+  `:timeout` milliseconds (the `timeout:` option, else `config :ex_maps, :timeout`, default
+  `15_000`).
   `compute_routes_batch/2` runs its requests in up to `:max_concurrency` such processes, each
   bounded by `:timeout`. Nothing is cached and nothing is retried.
 
