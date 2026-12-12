@@ -1,5 +1,94 @@
 # Changelog
 
+## 2.0.0 - 2026-12-12
+
+There is no 1.3.0: 2.0.0 follows 1.2.0. It adds the Routes API, moves to Req, removes the
+response cache, gives every function one result shape and adds Places (New), Geocoding,
+Elevation and Time Zone. See the "Upgrading to 2.0" guide.
+
+### Added
+
+- `ExMaps.Routes.compute_routes/2` and `ExMaps.Routes.compute_route_matrix/2` for the Routes API
+  (`computeRoutes`, `computeRouteMatrix`), which new Google Cloud projects must use. One request
+  per call, sent as JSON with the API key in the `X-Goog-Api-Key` header and a response field
+  mask, in a supervised task bounded by `:timeout`. Results are `{:ok, decoded_json}` (matrix
+  elements sorted by origin and destination index, missing indices set to 0, element errors kept)
+  or `{:error, %ExMaps.Error{}}`; nothing is cached or retried
+- `ExMaps.Routes.compute_routes_batch/2`: many `compute_routes` requests with bounded
+  concurrency (`:max_concurrency`, default 10), a per-request `:timeout` and results in input
+  order; a failure affects only its own element
+- `ExMaps.Error` exception struct (`reason`, `details`, `message`, `http_status`,
+  `google_status`) returned by every ExMaps function, in every API module
+- `config :ex_maps, :routes_base_url` (testing or proxy aid; default
+  `https://routes.googleapis.com`)
+- `config :ex_maps, :places_base_url` (testing or proxy aid; default
+  `https://places.googleapis.com`)
+- `ExMaps.Geocoding.geocode/2`, `reverse_geocode/2`, `geocode_place/2` (Geocoding API);
+  `ZERO_RESULTS` is `{:ok, map}`
+- `ExMaps.Elevation.elevation/2` and `elevation_along_path/3` (Elevation API, up to 512 points
+  per request)
+- `ExMaps.TimeZone.time_zone/2` (Time Zone API; `:timestamp` defaults to now)
+- `ExMaps.Places` for Places API (New): `text_search/2`, `nearby_search/3`, `place_details/2`,
+  `autocomplete/2` (session tokens, `new_session_token/0`), `photo_media/2`; the cheapest field
+  mask by default, `fields:` to choose
+
+### Changed
+
+- HTTP client is Req (Finch, Mint) instead of HTTPoison/hackney; ExMaps never retries, follows
+  no redirects and decodes response bodies itself, whatever `config :req, :default_options` says
+- `config :ex_maps, :max_connections` sizes one Finch pool per Google host (`maps` for legacy,
+  Geocoding, Elevation and Time Zone; `routes`; `places`), not one shared pool; an invalid value
+  stops `:ex_maps` from starting
+- The connect part of `:connect_timeout` is read when `:ex_maps` starts; pool checkout still
+  waits `:connect_timeout` per call
+- TLS uses the OS CA store, falling back to `CAStore` (new `castore` dependency)
+- Legacy functions reject unknown option keys for every item, with no request (they were
+  ignored); `:protocol` and `:output_format` are still accepted
+- `get_directions/2` and `get_distance_matrix/2` return `{:ok, map}` or
+  `{:error, %ExMaps.Error{}}` per item, like `ExMaps.Routes` (were a bare map, `{:error, reason}`
+  or `{:error, http_error, body}`); the raw error body is no longer returned
+- Google body statuses other than `OK` and `ZERO_RESULTS` (`REQUEST_DENIED`, `OVER_QUERY_LIMIT`,
+  `INVALID_REQUEST`, …) are errors with `google_status` set and `http_status` 200; Distance
+  Matrix element statuses stay inside the map
+- HTTP 401 is reason `:unauthenticated`, 403 `:permission_denied`, 429 `:rate_limited` (were
+  `:api_key_invalid`, `:forbidden`, `:too_many_requests`)
+- No answer within `:recv_timeout`, a connect timeout and a busy pool are reason `:transport`
+  (`{:transport, :timeout | :checkout_timeout}`); only the ExMaps `:timeout` deadline is reason
+  `:timeout`
+- An invalid config `:timeout` or `:max_concurrency` is `:invalid_config`, an invalid or
+  duplicated option `:invalid_input`
+- Crash reports of legacy items no longer include the request (items run as indices)
+- Requires Elixir `~> 1.18` (built-in `JSON`); stay on 1.2.0 for Elixir 1.17
+- The README is rewritten; configuration, legacy details and operational notes (caching terms,
+  Finch telemetry, global Req options) are in the `ExMaps` module docs, with new guides:
+  "Upgrading to 2.0", "Migrating to Routes" and "Coming from google_maps"
+
+### Deprecated
+
+- `ExMaps.get_directions/2` and `ExMaps.get_distance_matrix/2` are deprecated in the docs (no
+  compile warning); Google keeps the legacy APIs for existing projects, and ExMaps keeps them
+  in 2.x
+
+### Removed
+
+- The response cache: `ExMaps.Cache`, the `nebulex` dependency, `config :ex_maps, :cache`, the
+  per-call `:ttl` option and the cache configuration errors; a leftover `:cache` or
+  `ExMaps.Cache` config is ignored with a warning at start
+- `ExMaps.DirectionsCoordinator`, `ExMaps.DistanceMatrixCoordinator`, `ExMaps.MainCoordinator`
+  and `ExMaps.RequestString` (deprecated in 1.2.0), and the compatibility functions
+  `ExMaps.Api.send_and_parse_request/2` and `ExMaps.Worker.get_results/2`; use
+  `ExMaps.get_directions/2` and `ExMaps.get_distance_matrix/2`
+- The direct `jason` dependency
+
+### Development
+
+- Internal, pure Routes API request builder `ExMaps.Routes.Request`: request body and response
+  field mask for `computeRoutes` and `computeRouteMatrix`, with local validation of Google's
+  documented option rules and limits
+- Internal `ExMaps.ResponseErrors` and `ExMaps.Execution` shared by the Routes and legacy
+  functions; pure legacy response classifier
+- Shared input validation and single-call execution used by every API module
+
 ## 1.2.0 - 2026-12-11
 
 Google lists the Directions and Distance Matrix APIs as Legacy, and since October 2026 they

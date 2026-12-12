@@ -1,33 +1,106 @@
 defmodule ExMaps do
   @moduledoc """
-  Client for the Google Maps Directions and Distance Matrix (Legacy) web services.
+  Elixir client for Google Maps Platform web services.
 
-  Both APIs are Legacy and cannot be enabled for new Google Cloud projects since October
-  2026; existing projects remain supported. See the README for the status, configuration,
-  the options sent to Google, error terms and limits.
+  | Module | Google API |
+  |---|---|
+  | `ExMaps.Routes` | Routes API: routes, route matrices and batches of routes |
+  | `ExMaps.Places` | Places API (New): text and nearby search, details, autocomplete, photos |
+  | `ExMaps.Geocoding` | Geocoding API: forward, reverse and place ID geocoding |
+  | `ExMaps.Elevation` | Elevation API: points and paths |
+  | `ExMaps.TimeZone` | Time Zone API |
+  | `ExMaps` (this module) | the legacy Directions and Distance Matrix APIs, see "Legacy functions" |
 
-  Every function takes a list of request items and returns one result per item, in input
-  order. Items run in supervised tasks started from the calling process: at most
-  `:max_concurrency` at a time, each for at most `:timeout` milliseconds. A slow or crashing
-  item returns an error for that item only.
-
-  A result is the decoded Google JSON map, whatever its `"status"` (check it), or an error
-  tuple, see `t:error/0`. Requests always use HTTPS and the API key never appears in results.
+  Every call to Google returns `{:ok, decoded_json}` or `{:error, %ExMaps.Error{}}`; the list
+  functions return one such result per request, in input order.
 
   ## Configuration
 
       # config/runtime.exs
-      config :ex_maps, api_key: System.get_env("MAPS_API_KEY")
+      config :ex_maps, api_key: System.fetch_env!("GOOGLE_MAPS_API_KEY")
 
-  The response cache is off by default. It is enabled with
-  `config :ex_maps, :cache, enabled: true, ttl: :timer.minutes(10)`; only results whose
-  `"status"` is `"OK"` are stored, for `ttl` milliseconds (default `600_000`).
+  Enable the APIs you call in the key's Google Cloud project. All keys but `:api_key` are
+  optional:
+
+  | Key | Default | Meaning |
+  |---|---|---|
+  | `:api_key` | none | A string or a charlist, read on every call. `nil`, `""` or `~c""` is a `:missing_api_key` error, any other term `:invalid_config`; nothing is sent then. The key never appears in results or ExMaps logs |
+  | `:timeout` | `15_000` | Milliseconds one call, or one request of a list call, may take; a positive integer |
+  | `:max_concurrency` | `10` | Requests of one list call in flight (`get_directions/2`, `get_distance_matrix/2`, `ExMaps.Routes.compute_routes_batch/2`); a positive integer |
+  | `:recv_timeout` | `10_000` | Milliseconds to wait for data from Google |
+  | `:connect_timeout` | `5_000` | Milliseconds to open a connection (read when `:ex_maps` starts) and to wait for a free pool connection (read on every call) |
+  | `:max_connections` | `50` | Size of each connection pool, one per Google host (maps, routes, places); read when `:ex_maps` starts, and an invalid value stops it from starting |
+  | `:legacy_base_url` | `"https://maps.googleapis.com"` | Base URL of the legacy functions, Geocoding, Elevation and Time Zone |
+  | `:routes_base_url` | `"https://routes.googleapis.com"` | Base URL of `ExMaps.Routes` |
+  | `:places_base_url` | `"https://places.googleapis.com"` | Base URL of `ExMaps.Places` |
+
+  The base URLs are a testing or proxy aid: scheme, host and optional port, without a trailing
+  slash. An invalid `:timeout` or `:max_concurrency` is an `:invalid_config` error and nothing
+  is sent.
+
+  ## Legacy functions
+
+  > #### Deprecated in the docs {: .warning}
+  >
+  > `get_directions/2` and `get_distance_matrix/2` call the Directions and Distance Matrix
+  > APIs, which Google lists as [Legacy](https://developers.google.com/maps/legacy): they
+  > cannot be enabled for new Google Cloud projects since October 2026, and existing projects
+  > remain supported. ExMaps keeps both functions in 2.x without a compile warning. New code
+  > should use `ExMaps.Routes`; see the "Migrating to Routes" and "Upgrading to 2.0" guides.
+
+  Every legacy function takes a list of request items and returns one result per item, in
+  input order. Items run in supervised tasks started from the calling process: at most
+  `:max_concurrency` at a time, each for at most `:timeout` milliseconds. A slow or crashing
+  item returns an error for that item only.
+
+  A result is `{:ok, map}` with the decoded Google JSON map when its `"status"` is `"OK"` or
+  `"ZERO_RESULTS"`, otherwise `{:error, %ExMaps.Error{}}`, see `t:result/0`. The options are
+  described in `t:option/0`.
+
+  ExMaps does not check Google's legacy limits locally; Google rejects requests that exceed
+  them, for example more than 25 waypoints per Directions request, more than 25 origins or 25
+  destinations or 100 elements per Distance Matrix request, or URLs over 16,384 characters.
+  See [Directions](https://developers.google.com/maps/documentation/directions/get-directions)
+  and [Distance Matrix usage and billing](https://developers.google.com/maps/documentation/distance-matrix/usage-and-billing).
+
+  ## Operational notes
+
+  ### Caching terms
+
+  ExMaps stores nothing and never retries. If you store results yourself, Google's terms
+  restrict it. In short, at the time of writing: place IDs may be kept indefinitely, latitude
+  and longitude values for at most 30 consecutive days, and Places photo names must not be
+  cached (they expire). Other content, such as routes, durations and distances, should not be
+  pre-fetched, stored or cached except as the terms expressly permit. This is not legal advice;
+  see the [Terms of Service](https://cloud.google.com/maps-platform/terms), the
+  [Service Specific Terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) and
+  the policies page of each API.
+
+  ### Telemetry and the API key
+
+  ExMaps sends every request through its own Finch instance, `ExMaps.Finch`. Finch emits
+  `[:finch, ...]` telemetry events whose metadata contains the request: the URL with `key=` for
+  the maps.googleapis.com services (the legacy functions, Geocoding, Elevation, Time Zone;
+  Google's protocol puts the key there) and the `x-goog-api-key` header for Routes and Places.
+  A handler that records Finch requests, for example an OpenTelemetry Finch instrumentation,
+  can therefore record the key. Skip or scrub events whose `metadata.name` is `ExMaps.Finch`.
+
+  ### Global Req options
+
+  `config :req, :default_options` applies to ExMaps requests for every Req option ExMaps does
+  not set itself. ExMaps always sets `retry: false`, `redirect: false`, `decode_body: false`,
+  `compressed: false`, `http_errors: :return`, `receive_timeout` and its Finch pool, so those
+  cannot be overridden; others, such as `plug:`, `params:` or `headers:`, would change every
+  ExMaps request. ExMaps does not support global Req defaults: pass such options to your own
+  Req calls instead of `:default_options`.
   """
-  alias ExMaps.{Executor, Worker}
+  alias ExMaps.{Execution, Legacy, Worker}
+
+  @execution_keys [:timeout, :max_concurrency]
 
   @typedoc """
-  Format of the response. Only `:json` is supported; `:xml` returns
-  `{:error, :unsupported_output_format}` without sending a request.
+  Format of the response. Only `:json` is supported; `:xml` returns an `:invalid_input` error
+  with `{:invalid_option, :output_format}` without sending a request.
   """
   @type output_format :: :json | :xml
 
@@ -50,11 +123,6 @@ defmodule ExMaps do
   A destination of a distance matrix request.
   """
   @type destinations :: waypoint()
-
-  @typedoc """
-  Lifetime of a cached result in milliseconds.
-  """
-  @type ttl :: pos_integer()
 
   @typedoc """
   Items of a directions request.
@@ -100,15 +168,28 @@ defmodule ExMaps do
 
     * `:max_concurrency` - items of one call requested at the same time, default
       `config :ex_maps, :max_concurrency` or `10`.
-    * `:timeout` - milliseconds one item may take before it returns `{:error, :timeout}`,
+    * `:timeout` - milliseconds one item may take before it returns a `:timeout` error,
       default `config :ex_maps, :timeout` or `15_000`.
-    * `:ttl` - milliseconds a successful result stays cached, overriding the configured
-      `ttl`; honored only when the cache is enabled.
     * `:output_format` - `:json`; `:xml` is rejected.
     * `:protocol` - ignored.
 
-  An invalid value returns `{:error, {:invalid_option, key}}` for the item (for every item when
-  the key is `:max_concurrency` or `:timeout`) and no request is sent. Unknown keys are ignored.
+  Invalid options return `{:error, %ExMaps.Error{reason: :invalid_input}}` and no request is
+  sent. The checks run in this order, and the first that fails decides the result:
+
+    1. Options that are not a list: every item returns
+       `{:invalid_request, :expected_keyword_options}`.
+    2. In a keyword list, `:max_concurrency` or `:timeout` that is not a positive integer or is
+       given more than once: every item returns `{:invalid_option, key}`.
+    3. An invalid `config :ex_maps, :max_concurrency` or `:timeout`: every item returns
+       `{:error, %ExMaps.Error{reason: :invalid_config}}` with `{:invalid_config, key}`.
+    4. Each item on its own: a malformed item returns its shape error; a well-shaped item
+       returns `{:invalid_request, :expected_keyword_options}` when the options are a list but
+       not a keyword list, `{:unknown_option, key}` for an unsupported key and
+       `{:invalid_option, key}` for an invalid value.
+
+  For example, `get_directions([valid_item, %{bad: 1}], [1])` returns
+  `{:invalid_request, :expected_keyword_options}` for the first item and
+  `{:invalid_request, :expected_origin_and_destination}` for the second.
   """
   @type option ::
           {:mode, mode()}
@@ -126,101 +207,80 @@ defmodule ExMaps do
           | {:transit_routing_preference, transit_routing_preference()}
           | {:max_concurrency, pos_integer()}
           | {:timeout, pos_integer()}
-          | {:ttl, ttl()}
           | {:output_format, output_format()}
           | {:protocol, protocol()}
 
   @type options :: [option()]
 
   @typedoc """
-  HTTP status class of a response Google answered with an error status.
+  The result of one request item: `{:ok, map}` with the decoded Google JSON map, or
+  `{:error, %ExMaps.Error{}}`.
 
-  `:bad_request` (400), `:api_key_invalid` (401), `:forbidden` (403), `:not_found` (404),
-  `:too_many_requests` (429), `:server_error` (500 and above) or
-  `{:unexpected_status, status}` for any other status.
+  `"OK"` and `"ZERO_RESULTS"` (no route) are successes; any other `"status"` in a 200 response
+  is an error with `http_status: 200` and `google_status` set to the status. Distance Matrix
+  element statuses stay inside the map. See `ExMaps.Error` for the reasons.
   """
-  @type http_error ::
-          :bad_request
-          | :api_key_invalid
-          | :forbidden
-          | :not_found
-          | :too_many_requests
-          | :server_error
-          | {:unexpected_status, non_neg_integer()}
-
-  @typedoc """
-  Why a request item has no result. No request is sent for the input and configuration errors.
-
-    * `{:invalid_request, reason}` - the item does not match the function or has a latitude
-      outside -90..90 or a longitude outside -180..180.
-    * `{:invalid_option, key}` - invalid value of a known option.
-    * `:unsupported_output_format` - `output_format: :xml`.
-    * `{:invalid_config, key}` - invalid `config :ex_maps, :cache`, or an `:api_key` that is
-      neither a string nor a charlist.
-    * `:missing_api_key` - `config :ex_maps, :api_key` is `nil`, `""` or `~c""`.
-    * `{http_error, body}` - Google answered with an error HTTP status; `body` is the raw body.
-    * `%Jason.DecodeError{}` - a 200 response whose body is not JSON.
-    * `:timeout` - the item took longer than `:timeout`, or the HTTP response timed out.
-    * `:worker_crashed` - the item crashed.
-    * any other term - a transport error reason, for example `:econnrefused` or `:nxdomain`.
-  """
-  @type error ::
-          {:error,
-           {:invalid_request,
-            :expected_origin_and_destination
-            | :expected_origins_and_destinations
-            | :invalid_coordinates}
-           | {:invalid_option, atom()}
-           | :unsupported_output_format
-           | {:invalid_config, :cache | {:cache, :enabled | :ttl} | :api_key}
-           | :missing_api_key
-           | Jason.DecodeError.t()
-           | :timeout
-           | :worker_crashed
-           | term()}
-          | {:error, http_error(), body :: binary()}
-
-  @typedoc """
-  The result of one request item: the decoded Google JSON map (with any `"status"`) or an error.
-  """
-  @type result :: map() | error()
+  @type result :: {:ok, map()} | {:error, ExMaps.Error.t()}
 
   @doc """
   Returns directions for every `%{origin: waypoint, destination: waypoint}` item.
 
-  When the cache is enabled, a cached `"OK"` result for the same request is returned
-  instead of calling Google.
+  `coordinates` must be a list; any other term raises `FunctionClauseError`.
 
   ## Examples
 
       iex> ExMaps.get_directions([%{origin: "Warsaw", destination: "Amsterdam"}], units: :metric)
-      [%{"geocoded_waypoints" => ..., "status" => "OK"}]
+      [{:ok, %{"geocoded_waypoints" => ..., "status" => "OK"}}]
 
   """
+  @doc deprecated: "Use ExMaps.Routes.compute_routes/2 (see the Migrating to Routes guide)"
   @spec get_directions(coordinates(), options()) :: [result()]
-  def get_directions(coordinates, options \\ []) when is_list(coordinates) do
-    Executor.run(coordinates, &Worker.get_results(:directions, &1, options), options)
-  end
+  def get_directions(coordinates, options \\ []) when is_list(coordinates),
+    do: run(:directions, coordinates, options)
 
   @doc """
   Returns travel distances and times for every `%{origins: [waypoint], destinations: [waypoint]}`
   item.
 
-  When the cache is enabled, a cached `"OK"` result for the same request is returned
-  instead of calling Google.
+  `matrix_coordinates` must be a list; any other term raises `FunctionClauseError`.
 
   ## Examples
 
       iex> ExMaps.get_distance_matrix([%{origins: ["Warsaw", "Kraków"], destinations: ["Amsterdam", "Utrecht"]}], language: "pl")
-      [%{"destination_addresses" => ..., "status" => "OK"}]
+      [{:ok, %{"destination_addresses" => ..., "status" => "OK"}}]
 
   """
+  @doc deprecated: "Use ExMaps.Routes.compute_route_matrix/2 (see the Migrating to Routes guide)"
   @spec get_distance_matrix(matrix_coordinates(), options()) :: [result()]
-  def get_distance_matrix(matrix_coordinates, options \\ []) do
-    Executor.run(
-      matrix_coordinates,
-      &Worker.get_results(:distance_matrix, &1, options),
-      options
-    )
+  def get_distance_matrix(matrix_coordinates, options \\ []) when is_list(matrix_coordinates),
+    do: run(:distance_matrix, matrix_coordinates, options)
+
+  defp run(_service, [], _options), do: []
+
+  defp run(service, coordinates, options) do
+    case execution(options) do
+      {:ok, max_concurrency, timeout, request_options} ->
+        Execution.run_indexed(
+          coordinates,
+          &Worker.get_results(service, &1, request_options),
+          max_concurrency,
+          timeout
+        )
+
+      {:error, _error} = error ->
+        Enum.map(coordinates, fn _item -> error end)
+    end
   end
+
+  defp execution(options) when is_list(options) do
+    with {:ok, %{timeout: timeout_option, max_concurrency: max_concurrency_option}, rest} <-
+           Execution.split(options, @execution_keys),
+         {:ok, timeout} <- Execution.resolve(:timeout, timeout_option),
+         {:ok, max_concurrency} <- Execution.resolve(:max_concurrency, max_concurrency_option) do
+      {:ok, max_concurrency, timeout, rest}
+    end
+  end
+
+  defp execution(_options),
+    do: Legacy.Response.invalid_input({:invalid_request, :expected_keyword_options})
 end

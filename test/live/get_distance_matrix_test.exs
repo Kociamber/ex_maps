@@ -8,7 +8,6 @@ defmodule GetDistanceMatrixTest do
     base_url = Application.get_env(:ex_maps, :legacy_base_url)
     Application.put_env(:ex_maps, :api_key, System.fetch_env!("MAPS_API_KEY"))
     Application.put_env(:ex_maps, :legacy_base_url, nil)
-    ExMaps.Cache.delete_all()
 
     on_exit(fn ->
       Application.put_env(:ex_maps, :api_key, api_key)
@@ -29,7 +28,7 @@ defmodule GetDistanceMatrixTest do
     # check whether a list of maps is returned
     assert is_list(result)
     assert result != []
-    map = List.first(result)
+    assert [{:ok, map}] = result
     assert is_map(map)
     # check response status
     assert Map.get(map, "status") == "OK"
@@ -44,7 +43,7 @@ defmodule GetDistanceMatrixTest do
     # check whether a list of maps is returned
     assert is_list(result)
     assert result != []
-    map = List.first(result)
+    assert [{:ok, map}] = result
     assert is_map(map)
     # check response units and status
     units =

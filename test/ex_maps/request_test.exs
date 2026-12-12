@@ -108,14 +108,24 @@ defmodule ExMaps.RequestTest do
         {[language: ""], {:error, {:invalid_option, :language}}},
         {[region: ""], {:error, {:invalid_option, :region}}},
         {[language: "pl", region: "de"], {:ok, [{"language", "pl"}, {"region", "de"}]}},
-        {[foo: 1], {:ok, []}},
-        {[protocol: :http, ttl: 1_000], {:ok, []}},
+        {[foo: 1], {:error, {:unknown_option, :foo}}},
+        {[protocol: :http, ttl: 1_000], {:error, {:unknown_option, :ttl}}},
+        {[protocol: :http], {:ok, []}},
+        {[output_format: :json, max_concurrency: 2, timeout: 1], {:ok, []}},
+        {[1], {:error, {:invalid_request, :expected_keyword_options}}},
+        {[travel_mode: :drive], {:error, {:unknown_option, :travel_mode}}},
+        {[foo: 1, output_format: :xml], {:error, {:unknown_option, :foo}}},
         {[mode: :walking, avoid: [:tolls, :indoor]],
          {:ok, [{"mode", "walking"}, {"avoid", "tolls|indoor"}]}}
       ] do
     test "8: options #{inspect(options)}" do
       assert option_params(unquote(Macro.escape(options))) == unquote(Macro.escape(expected))
     end
+  end
+
+  test "8: the item shape is checked before unknown options" do
+    assert Request.build(:directions, %{origins: ["A"], destinations: ["B"]}, foo: 1) ==
+             {:error, {:invalid_request, :expected_origin_and_destination}}
   end
 
   test "9: XML output is unsupported, JSON is accepted" do
