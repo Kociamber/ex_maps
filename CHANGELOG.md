@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - YYYY-MM-DD
+## 2.0.0 - 2026-12-12
 
 There is no 1.3.0: 2.0.0 follows 1.2.0. It adds the Routes API, moves to Req, removes the
 response cache, gives every function one result shape and adds Places (New), Geocoding,
