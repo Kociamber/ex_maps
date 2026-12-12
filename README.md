@@ -1,6 +1,6 @@
 # ExMaps
 
-[![Hex Version](https://img.shields.io/hexpm/v/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Hex Docs](https://img.shields.io/badge/docs-hexpm-blue.svg)](https://hexdocs.pm/ex_maps/) [![Total Download](https://img.shields.io/hexpm/dt/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Last Updated](https://img.shields.io/github/last-commit/kociamber/ex_maps.svg)](https://github.com/kociamber/ex_maps/commits/master)
+[![Hex Version](https://img.shields.io/hexpm/v/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Hex Docs](https://img.shields.io/badge/docs-hexpm-blue.svg)](https://hexdocs.pm/ex_maps/) [![Total Download](https://img.shields.io/hexpm/dt/ex_maps.svg)](https://hex.pm/packages/ex_maps) [![Last Updated](https://img.shields.io/github/last-commit/kociamber/ex_maps.svg)](https://github.com/kociamber/ex_maps/commits/main)
 
 Elixir client for Google Maps Platform web services.
 
@@ -99,4 +99,4 @@ See `ExMaps.Error` for every `reason` and field.
 
 ## License
 
-MIT, see [LICENSE.md](https://github.com/Kociamber/ex_maps/blob/master/LICENSE.md).
+MIT, see [LICENSE.md](https://github.com/Kociamber/ex_maps/blob/main/LICENSE.md).
